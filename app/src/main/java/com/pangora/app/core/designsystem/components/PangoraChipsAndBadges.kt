@@ -16,9 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -201,11 +198,11 @@ fun PangoraCheckboxRow(
             contentAlignment = Alignment.Center
         ) {
             if (checked) {
-                Icon(
-                    imageVector = Icons.Rounded.Check,
+                PangoraIcon(
+                    iconRes = PangoraIcons.Check,
                     contentDescription = null,
                     tint = Neutral0,
-                    modifier = Modifier.size(16.dp)
+                    modifier = Modifier.size(14.dp)
                 )
             }
         }

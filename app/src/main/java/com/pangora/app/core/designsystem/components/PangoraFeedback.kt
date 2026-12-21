@@ -16,14 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowForward
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Eco
-import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -35,7 +28,6 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -52,14 +44,15 @@ import com.pangora.app.core.designsystem.theme.PangoraRadius
 import com.pangora.app.core.designsystem.theme.PangoraSpace
 import com.pangora.app.core.designsystem.theme.Primary100
 import com.pangora.app.core.designsystem.theme.Primary50
+import com.pangora.app.core.designsystem.theme.Primary500
 import com.pangora.app.core.designsystem.theme.Primary600
 import com.pangora.app.core.designsystem.theme.Primary700
 import com.pangora.app.core.designsystem.theme.Secondary100
 import com.pangora.app.core.designsystem.theme.Secondary700
 import com.pangora.app.core.designsystem.theme.SemanticError
 import com.pangora.app.core.designsystem.theme.SemanticErrorSoft
+import com.pangora.app.core.designsystem.theme.SemanticInfo
 import com.pangora.app.core.designsystem.theme.ShadowColorLarge
-import com.pangora.app.core.designsystem.theme.ShadowColorSmall
 
 enum class BannerTone { Info, Warning, Error, Success }
 
@@ -68,13 +61,13 @@ fun PangoraInfoBanner(
     text: String,
     modifier: Modifier = Modifier,
     tone: BannerTone = BannerTone.Info,
-    icon: ImageVector? = null
+    @DrawableRes icon: Int? = null
 ) {
     val (bg, fg, defaultIcon) = when (tone) {
-        BannerTone.Info -> Triple(Primary50, Primary700, Icons.Rounded.Eco)
-        BannerTone.Success -> Triple(Primary50, Primary700, Icons.Rounded.CheckCircle)
-        BannerTone.Warning -> Triple(Accent100, Neutral900, Icons.Rounded.WarningAmber)
-        BannerTone.Error -> Triple(SemanticErrorSoft, SemanticError, Icons.Rounded.Info)
+        BannerTone.Info -> Triple(Primary50, Primary700, PangoraIcons.Leaf)
+        BannerTone.Success -> Triple(Primary50, Primary700, PangoraIcons.CircleCheck)
+        BannerTone.Warning -> Triple(Accent100, Neutral900, PangoraIcons.CircleAlert)
+        BannerTone.Error -> Triple(SemanticErrorSoft, SemanticError, PangoraIcons.Info)
     }
     Row(
         modifier = modifier
@@ -85,13 +78,13 @@ fun PangoraInfoBanner(
         verticalAlignment = Alignment.Top,
         horizontalArrangement = Arrangement.spacedBy(PangoraSpace.Sm)
     ) {
-        Icon(
-            imageVector = icon ?: defaultIcon,
+        PangoraIcon(
+            iconRes = icon ?: defaultIcon,
             contentDescription = null,
             tint = fg,
             modifier = Modifier
-                .padding(top = 2.dp)
-                .size(20.dp)
+                .padding(top = 1.dp)
+                .size(19.dp)
         )
         Text(
             text = text,
@@ -145,11 +138,11 @@ fun PangoraPromoBanner(
                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                     color = ctaColor
                 )
-                Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                PangoraIcon(
+                    iconRes = PangoraIcons.ArrowRight,
                     contentDescription = null,
                     tint = ctaColor,
-                    modifier = Modifier.size(16.dp)
+                    modifier = Modifier.size(15.dp)
                 )
             }
         }
@@ -207,13 +200,55 @@ fun PangoraBudgetRing(
     }
 }
 
+/** 3-segment macro donut matching Figma 5.5 Info Gizi */
+@Composable
+fun PangoraMacroDonutChart(
+    centerValue: String,
+    centerLabel: String,
+    carbsPercent: Float = 0.51f,
+    proteinPercent: Float = 0.23f,
+    fatPercent: Float = 0.26f,
+    modifier: Modifier = Modifier,
+    size: Dp = 124.dp,
+    strokeWidth: Dp = 16.dp
+) {
+    Box(modifier = modifier.size(size), contentAlignment = Alignment.Center) {
+        Canvas(modifier = Modifier.size(size)) {
+            val stroke = Stroke(width = strokeWidth.toPx(), cap = StrokeCap.Butt)
+            val gap = 4f
+            val carbsSweep = (carbsPercent * 360f) - gap
+            val proteinSweep = (proteinPercent * 360f) - gap
+            val fatSweep = (fatPercent * 360f) - gap
+            var start = -90f
+            drawArc(Accent500, start, carbsSweep.coerceAtLeast(1f), false, style = stroke)
+            start += carbsSweep + gap
+            drawArc(Primary500, start, proteinSweep.coerceAtLeast(1f), false, style = stroke)
+            start += proteinSweep + gap
+            drawArc(SemanticInfo, start, fatSweep.coerceAtLeast(1f), false, style = stroke)
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                text = centerValue,
+                style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.ExtraBold),
+                color = Neutral900
+            )
+            Text(
+                text = centerLabel,
+                style = MaterialTheme.typography.labelSmall,
+                color = Neutral500
+            )
+        }
+    }
+}
+
 @Composable
 fun PangoraWeeklyBarChart(
     labels: List<String>,
     values: List<Float>,
     highlightedIndex: Int,
     modifier: Modifier = Modifier,
-    barHeight: Dp = 96.dp
+    barHeight: Dp = 96.dp,
+    topLabels: List<String>? = null
 ) {
     val maxVal = (values.maxOrNull() ?: 1f).coerceAtLeast(1f)
     Row(
@@ -222,23 +257,32 @@ fun PangoraWeeklyBarChart(
         verticalAlignment = Alignment.Bottom
     ) {
         labels.forEachIndexed { idx, label ->
-            val ratio = (values.getOrElse(idx) { 0f } / maxVal).coerceIn(0.08f, 1f)
+            val ratio = (values.getOrElse(idx) { 0f } / maxVal).coerceIn(0.14f, 1f)
             val isHighlighted = idx == highlightedIndex
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
+                if (topLabels != null && idx < topLabels.size) {
+                    Text(
+                        text = topLabels[idx],
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontWeight = if (isHighlighted) FontWeight.Bold else FontWeight.Medium
+                        ),
+                        color = if (isHighlighted) Neutral900 else Neutral500
+                    )
+                }
                 Box(
                     modifier = Modifier
                         .height(barHeight)
-                        .width(28.dp),
+                        .width(if (labels.size <= 4) 54.dp else 28.dp),
                     contentAlignment = Alignment.BottomCenter
                 ) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(barHeight * ratio)
-                            .clip(RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp, bottomStart = 4.dp, bottomEnd = 4.dp))
+                            .clip(RoundedCornerShape(10.dp))
                             .background(if (isHighlighted) Primary600 else Primary100)
                     )
                 }
@@ -271,8 +315,8 @@ fun PangoraToast(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Icon(
-                imageVector = if (isError) Icons.Rounded.WarningAmber else Icons.Rounded.CheckCircle,
+            PangoraIcon(
+                iconRes = if (isError) PangoraIcons.CircleAlert else PangoraIcons.CircleCheck,
                 contentDescription = null,
                 tint = if (isError) Neutral0 else Accent500,
                 modifier = Modifier.size(18.dp)
@@ -305,7 +349,7 @@ fun PangoraEmptyState(
             Image(
                 painter = painterResource(id = imageRes),
                 contentDescription = title,
-                modifier = Modifier.size(120.dp),
+                modifier = Modifier.size(150.dp),
                 contentScale = ContentScale.Fit
             )
             Spacer(Modifier.height(PangoraSpace.Md))

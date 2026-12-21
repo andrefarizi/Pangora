@@ -16,17 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Bookmark
-import androidx.compose.material.icons.rounded.BookmarkBorder
-import androidx.compose.material.icons.rounded.ChatBubbleOutline
-import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material.icons.rounded.PhotoCamera
-import androidx.compose.material.icons.rounded.Schedule
-import androidx.compose.material.icons.rounded.Star
-import androidx.compose.material.icons.rounded.Wallet
-import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -38,7 +27,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -60,7 +48,6 @@ import com.pangora.app.core.designsystem.theme.Primary600
 import com.pangora.app.core.designsystem.theme.Primary700
 import com.pangora.app.core.designsystem.theme.Primary800
 import com.pangora.app.core.designsystem.theme.Secondary500
-import com.pangora.app.core.designsystem.theme.SemanticError
 import com.pangora.app.core.designsystem.theme.SemanticInfo
 import com.pangora.app.core.designsystem.theme.ShadowColorSmall
 
@@ -72,7 +59,8 @@ fun PangoraBudgetHeroCard(
     mealsLoggedText: String,
     progressFraction: Float,
     onDetailClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    title: String = "Sisa budget hari ini"
 ) {
     Box(
         modifier = modifier
@@ -92,7 +80,7 @@ fun PangoraBudgetHeroCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Sisa budget hari ini",
+                    text = title,
                     style = MaterialTheme.typography.bodySmall,
                     color = Neutral0.copy(alpha = 0.85f)
                 )
@@ -109,11 +97,11 @@ fun PangoraBudgetHeroCard(
                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
                         color = Neutral0
                     )
-                    Icon(
-                        imageVector = Icons.Rounded.ChevronRight,
+                    PangoraIcon(
+                        iconRes = PangoraIcons.ChevronRight,
                         contentDescription = null,
                         tint = Neutral0,
-                        modifier = Modifier.size(14.dp)
+                        modifier = Modifier.size(13.dp)
                     )
                 }
             }
@@ -141,7 +129,7 @@ fun PangoraBudgetHeroCard(
                     .fillMaxWidth()
                     .height(8.dp)
                     .clip(PangoraRadius.ShapePill),
-                color = if (progressFraction >= 0.9f) Accent500 else Accent500,
+                color = Accent500,
                 trackColor = Primary800.copy(alpha = 0.5f),
                 strokeCap = StrokeCap.Round
             )
@@ -151,7 +139,7 @@ fun PangoraBudgetHeroCard(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
-                    text = "Terpakai $usedFormatted",
+                    text = usedFormatted,
                     style = MaterialTheme.typography.labelSmall,
                     color = Neutral0.copy(alpha = 0.85f)
                 )
@@ -329,11 +317,11 @@ fun PangoraStoreCard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Star,
+                    PangoraIcon(
+                        iconRes = PangoraIcons.Star,
                         contentDescription = null,
                         tint = Accent500,
-                        modifier = Modifier.size(14.dp)
+                        modifier = Modifier.size(13.dp)
                     )
                     Text(
                         text = "$rating ($reviewCount) · $distance",
@@ -356,10 +344,11 @@ fun PangoraStoreCard(
                     color = Neutral900
                 )
             } else {
-                Icon(
-                    imageVector = Icons.Rounded.ChevronRight,
+                PangoraIcon(
+                    iconRes = PangoraIcons.ChevronRight,
                     contentDescription = null,
-                    tint = Neutral500
+                    tint = Neutral500,
+                    modifier = Modifier.size(18.dp)
                 )
             }
         }
@@ -417,11 +406,11 @@ fun PangoraRecipeFeedCard(
                         .clickable(onClick = onBookmarkClick),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        imageVector = if (bookmarked) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
+                    PangoraIcon(
+                        iconRes = PangoraIcons.Bookmark,
                         contentDescription = "Simpan resep",
                         tint = if (bookmarked) Primary600 else Neutral900,
-                        modifier = Modifier.size(18.dp)
+                        modifier = Modifier.size(17.dp)
                     )
                 }
                 Row(
@@ -430,8 +419,8 @@ fun PangoraRecipeFeedCard(
                         .padding(8.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    MetaOverlayPill(icon = Icons.Rounded.Schedule, text = durationText)
-                    MetaOverlayPill(icon = Icons.Rounded.Wallet, text = costFormatted)
+                    MetaOverlayPill(icon = PangoraIcons.Clock, text = durationText)
+                    MetaOverlayPill(icon = PangoraIcons.Wallet, text = costFormatted)
                 }
             }
             Spacer(Modifier.height(10.dp))
@@ -473,15 +462,15 @@ fun PangoraRecipeFeedCard(
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Icon(Icons.Rounded.Star, contentDescription = null, tint = Accent500, modifier = Modifier.size(14.dp))
+                    PangoraIcon(PangoraIcons.Star, null, Modifier.size(13.dp), Accent500)
                     Text("$rating ($reviewCount)", style = MaterialTheme.typography.labelSmall, color = Neutral500)
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Icon(Icons.Rounded.PhotoCamera, contentDescription = null, tint = Neutral500, modifier = Modifier.size(14.dp))
+                    PangoraIcon(PangoraIcons.Camera, null, Modifier.size(13.dp), Neutral500)
                     Text("$recookCount recook", style = MaterialTheme.typography.labelSmall, color = Neutral500)
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Icon(Icons.Rounded.ChatBubbleOutline, contentDescription = null, tint = Neutral500, modifier = Modifier.size(14.dp))
+                    PangoraIcon(PangoraIcons.MessageCircle, null, Modifier.size(13.dp), Neutral500)
                     Text("$commentCount", style = MaterialTheme.typography.labelSmall, color = Neutral500)
                 }
             }
@@ -490,7 +479,7 @@ fun PangoraRecipeFeedCard(
 }
 
 @Composable
-private fun MetaOverlayPill(icon: ImageVector, text: String) {
+private fun MetaOverlayPill(@DrawableRes icon: Int, text: String) {
     Row(
         modifier = Modifier
             .clip(PangoraRadius.ShapePill)
@@ -499,7 +488,7 @@ private fun MetaOverlayPill(icon: ImageVector, text: String) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        Icon(icon, contentDescription = null, tint = Neutral900, modifier = Modifier.size(12.dp))
+        PangoraIcon(icon, null, Modifier.size(12.dp), Neutral900)
         Text(
             text = text,
             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
@@ -571,7 +560,7 @@ fun PangoraNutritionStatRow(
 
 @Composable
 fun PangoraSettingsRow(
-    icon: ImageVector,
+    @DrawableRes icon: Int,
     title: String,
     subtitle: String? = null,
     onClick: () -> Unit,
@@ -596,11 +585,11 @@ fun PangoraSettingsRow(
                 .background(iconBg),
             contentAlignment = Alignment.Center
         ) {
-            Icon(
-                imageVector = icon,
+            PangoraIcon(
+                iconRes = icon,
                 contentDescription = null,
                 tint = iconTint,
-                modifier = Modifier.size(20.dp)
+                modifier = Modifier.size(19.dp)
             )
         }
         Text(
@@ -619,11 +608,11 @@ fun PangoraSettingsRow(
         if (trailing != null) {
             trailing()
         } else {
-            Icon(
-                imageVector = Icons.Rounded.ChevronRight,
+            PangoraIcon(
+                iconRes = PangoraIcons.ChevronRight,
                 contentDescription = null,
                 tint = Neutral500,
-                modifier = Modifier.size(20.dp)
+                modifier = Modifier.size(18.dp)
             )
         }
     }
@@ -640,7 +629,7 @@ fun PangoraCollectionCard(
 ) {
     Box(
         modifier = modifier
-            .height(102.dp)
+            .height(106.dp)
             .clip(PangoraRadius.ShapeLg)
             .background(backgroundColor)
             .clickable(onClick = onClick)
@@ -664,7 +653,7 @@ fun PangoraCollectionCard(
             painter = painterResource(id = imageRes),
             contentDescription = title,
             modifier = Modifier
-                .size(62.dp)
+                .size(66.dp)
                 .align(Alignment.BottomEnd),
             contentScale = ContentScale.Fit
         )
@@ -705,11 +694,11 @@ fun PangoraUploadBox(
                         .background(Neutral0),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Add,
+                    PangoraIcon(
+                        iconRes = PangoraIcons.ImagePlus,
                         contentDescription = null,
                         tint = Primary600,
-                        modifier = Modifier.size(26.dp)
+                        modifier = Modifier.size(22.dp)
                     )
                 }
                 Spacer(Modifier.height(8.dp))

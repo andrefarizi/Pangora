@@ -1,5 +1,6 @@
 package com.pangora.app.core.designsystem.components
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -17,15 +18,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.Remove
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material.icons.rounded.Visibility
-import androidx.compose.material.icons.rounded.VisibilityOff
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -41,7 +33,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -70,7 +61,7 @@ fun PangoraTextField(
     label: String? = null,
     placeholder: String = "",
     modifier: Modifier = Modifier,
-    leadingIcon: ImageVector? = null,
+    @DrawableRes leadingIcon: Int? = null,
     helperText: String? = null,
     isError: Boolean = false,
     isPassword: Boolean = false,
@@ -104,8 +95,8 @@ fun PangoraTextField(
             },
             leadingIcon = if (leadingIcon != null) {
                 {
-                    Icon(
-                        imageVector = leadingIcon,
+                    PangoraIcon(
+                        iconRes = leadingIcon,
                         contentDescription = null,
                         tint = if (isError) SemanticError else Neutral500,
                         modifier = Modifier.size(20.dp)
@@ -124,8 +115,8 @@ fun PangoraTextField(
             trailingIcon = if (isPassword) {
                 {
                     IconButton(onClick = { passwordVisible = !passwordVisible }) {
-                        Icon(
-                            imageVector = if (passwordVisible) Icons.Rounded.Visibility else Icons.Rounded.VisibilityOff,
+                        PangoraIcon(
+                            iconRes = if (passwordVisible) PangoraIcons.Eye else PangoraIcons.EyeOff,
                             contentDescription = if (passwordVisible) "Sembunyikan sandi" else "Lihat sandi",
                             tint = Neutral500,
                             modifier = Modifier.size(20.dp)
@@ -192,11 +183,11 @@ fun PangoraSearchBar(
             .padding(start = PangoraSpace.Md, end = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(
-            imageVector = Icons.Rounded.Search,
+        PangoraIcon(
+            iconRes = PangoraIcons.Search,
             contentDescription = "Cari",
             tint = Neutral500,
-            modifier = Modifier.size(20.dp)
+            modifier = Modifier.size(19.dp)
         )
         Spacer(Modifier.width(PangoraSpace.Xs))
         Box(modifier = Modifier.weight(1f)) {
@@ -239,8 +230,8 @@ fun PangoraSearchBar(
                     .clickable(onClick = onFilterClick),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.Tune,
+                PangoraIcon(
+                    iconRes = PangoraIcons.SlidersHorizontal,
                     contentDescription = "Filter",
                     tint = Primary700,
                     modifier = Modifier.size(18.dp)
@@ -281,10 +272,11 @@ fun PangoraDropdownField(
                 style = MaterialTheme.typography.bodyMedium,
                 color = Neutral900
             )
-            Icon(
-                imageVector = Icons.Rounded.KeyboardArrowDown,
+            PangoraIcon(
+                iconRes = PangoraIcons.ChevronDown,
                 contentDescription = null,
-                tint = Neutral500
+                tint = Neutral500,
+                modifier = Modifier.size(18.dp)
             )
         }
     }
@@ -362,11 +354,11 @@ fun PangoraStepper(
                 .clickable(enabled = value > minValue) { onValueChange(value - 1) },
             contentAlignment = Alignment.Center
         ) {
-            Icon(
-                imageVector = Icons.Rounded.Remove,
+            PangoraIcon(
+                iconRes = PangoraIcons.Minus,
                 contentDescription = "Kurangi",
                 tint = if (value > minValue) Neutral900 else Neutral200,
-                modifier = Modifier.size(18.dp)
+                modifier = Modifier.size(16.dp)
             )
         }
         Text(
@@ -383,11 +375,11 @@ fun PangoraStepper(
                 .clickable(enabled = value < maxValue) { onValueChange(value + 1) },
             contentAlignment = Alignment.Center
         ) {
-            Icon(
-                imageVector = Icons.Rounded.Add,
+            PangoraIcon(
+                iconRes = PangoraIcons.Plus,
                 contentDescription = "Tambah",
                 tint = if (value < maxValue) Primary700 else Neutral200,
-                modifier = Modifier.size(18.dp)
+                modifier = Modifier.size(16.dp)
             )
         }
     }

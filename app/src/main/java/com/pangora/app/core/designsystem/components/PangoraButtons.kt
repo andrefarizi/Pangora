@@ -1,5 +1,6 @@
 package com.pangora.app.core.designsystem.components
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -17,7 +18,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -29,7 +29,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -52,8 +51,8 @@ fun PangoraPrimaryButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    leadingIcon: ImageVector? = null,
-    trailingIcon: ImageVector? = null,
+    @DrawableRes leadingIcon: Int? = null,
+    @DrawableRes trailingIcon: Int? = null,
     containerColor: Color = Primary600,
     contentColor: Color = Neutral0,
     height: Dp = 52.dp
@@ -75,7 +74,7 @@ fun PangoraPrimaryButton(
         contentPadding = PaddingValues(horizontal = PangoraSpace.Lg)
     ) {
         if (leadingIcon != null) {
-            Icon(leadingIcon, contentDescription = null, modifier = Modifier.size(20.dp))
+            PangoraIcon(leadingIcon, contentDescription = null, modifier = Modifier.size(20.dp), tint = if (enabled) contentColor else Neutral500)
             Spacer(Modifier.width(PangoraSpace.Xs))
         }
         Text(
@@ -84,7 +83,7 @@ fun PangoraPrimaryButton(
         )
         if (trailingIcon != null) {
             Spacer(Modifier.width(PangoraSpace.Xs))
-            Icon(trailingIcon, contentDescription = null, modifier = Modifier.size(20.dp))
+            PangoraIcon(trailingIcon, contentDescription = null, modifier = Modifier.size(20.dp), tint = if (enabled) contentColor else Neutral500)
         }
     }
 }
@@ -95,7 +94,7 @@ fun PangoraYellowButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    trailingIcon: ImageVector? = null,
+    @DrawableRes trailingIcon: Int? = null,
     height: Dp = 52.dp
 ) {
     PangoraPrimaryButton(
@@ -135,7 +134,7 @@ fun PangoraOutlinedButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    leadingIcon: ImageVector? = null,
+    @DrawableRes leadingIcon: Int? = null,
     borderColor: Color = Primary600,
     contentColor: Color = Primary700,
     height: Dp = 50.dp
@@ -156,7 +155,7 @@ fun PangoraOutlinedButton(
         contentPadding = PaddingValues(horizontal = PangoraSpace.Md)
     ) {
         if (leadingIcon != null) {
-            Icon(leadingIcon, contentDescription = null, modifier = Modifier.size(18.dp))
+            PangoraIcon(leadingIcon, contentDescription = null, modifier = Modifier.size(18.dp), tint = if (enabled) contentColor else Neutral500)
             Spacer(Modifier.width(PangoraSpace.Xs))
         }
         Text(
@@ -187,7 +186,7 @@ fun PangoraTextButton(
 
 @Composable
 fun PangoraCircleIconButton(
-    icon: ImageVector,
+    @DrawableRes icon: Int,
     contentDescription: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -208,8 +207,8 @@ fun PangoraCircleIconButton(
             color = containerColor
         ) {
             Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    imageVector = icon,
+                PangoraIcon(
+                    iconRes = icon,
                     contentDescription = contentDescription,
                     tint = iconTint,
                     modifier = Modifier.size(20.dp)
@@ -233,7 +232,7 @@ fun PangoraCircleIconButton(
 @Composable
 fun PangoraFab(
     text: String,
-    icon: ImageVector,
+    @DrawableRes icon: Int,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     containerColor: Color = Primary600,
@@ -252,11 +251,11 @@ fun PangoraFab(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(PangoraSpace.Xs)
         ) {
-            Icon(
-                imageVector = icon,
+            PangoraIcon(
+                iconRes = icon,
                 contentDescription = null,
                 tint = contentColor,
-                modifier = Modifier.size(20.dp)
+                modifier = Modifier.size(18.dp)
             )
             Text(
                 text = text,

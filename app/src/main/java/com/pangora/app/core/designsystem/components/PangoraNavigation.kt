@@ -1,5 +1,6 @@
 package com.pangora.app.core.designsystem.components
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -14,13 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.CalendarMonth
-import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material.icons.rounded.RestaurantMenu
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -29,7 +23,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -45,12 +38,12 @@ import com.pangora.app.core.designsystem.theme.ShadowColorMedium
 
 enum class PangoraTab(
     val label: String,
-    val icon: ImageVector
+    @param:DrawableRes val icon: Int
 ) {
-    Beranda("Beranda", Icons.Rounded.Home),
-    Rencana("Rencana", Icons.Rounded.CalendarMonth),
-    Resep("Resep", Icons.Rounded.RestaurantMenu),
-    Profil("Profil", Icons.Rounded.Person)
+    Beranda("Beranda", PangoraIcons.House),
+    Rencana("Rencana", PangoraIcons.CalendarDays),
+    Resep("Resep", PangoraIcons.ChefHat),
+    Profil("Profil", PangoraIcons.UserRound)
 }
 
 @Composable
@@ -96,11 +89,11 @@ fun PangoraBottomBar(
                                 .clickable { onTabSelected(tab) },
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(
-                                imageVector = tab.icon,
+                            PangoraIcon(
+                                iconRes = tab.icon,
                                 contentDescription = tab.label,
                                 tint = Neutral0,
-                                modifier = Modifier.size(24.dp)
+                                modifier = Modifier.size(22.dp)
                             )
                         }
                     } else {
@@ -112,11 +105,11 @@ fun PangoraBottomBar(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
-                            Icon(
-                                imageVector = tab.icon,
+                            PangoraIcon(
+                                iconRes = tab.icon,
                                 contentDescription = tab.label,
                                 tint = Neutral500,
-                                modifier = Modifier.size(22.dp)
+                                modifier = Modifier.size(21.dp)
                             )
                             Text(
                                 text = tab.label,
@@ -137,6 +130,7 @@ fun PangoraTopBar(
     title: String,
     onBackClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
+    @DrawableRes backIcon: Int = PangoraIcons.ArrowLeft,
     trailing: @Composable (() -> Unit)? = null
 ) {
     Row(
@@ -147,7 +141,7 @@ fun PangoraTopBar(
     ) {
         if (onBackClick != null) {
             PangoraCircleIconButton(
-                icon = Icons.AutoMirrored.Rounded.ArrowBack,
+                icon = backIcon,
                 contentDescription = "Kembali",
                 onClick = onBackClick
             )
