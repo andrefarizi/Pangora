@@ -16,10 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
@@ -39,6 +36,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.pangora.app.core.data.formatRupiah
 import com.pangora.app.core.designsystem.components.PangoraChip
+import com.pangora.app.core.designsystem.components.PangoraIcon
+import com.pangora.app.core.designsystem.components.PangoraIcons
 import com.pangora.app.core.designsystem.components.PangoraOutlinedButton
 import com.pangora.app.core.designsystem.components.PangoraPrimaryButton
 import com.pangora.app.core.designsystem.components.PangoraSegmentedControl
@@ -159,11 +158,11 @@ fun ExpenseLoggedScreen(
                 .background(Primary100),
             contentAlignment = Alignment.Center
         ) {
-            Icon(
-                imageVector = Icons.Rounded.CheckCircle,
+            PangoraIcon(
+                icon = PangoraIcons.CircleCheck,
                 contentDescription = null,
                 tint = Primary600,
-                modifier = Modifier.size(56.dp)
+                size = 56.dp
             )
         }
         Spacer(Modifier.height(PangoraSpace.Lg))

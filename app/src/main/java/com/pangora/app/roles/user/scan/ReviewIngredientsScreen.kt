@@ -18,11 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -40,6 +36,8 @@ import androidx.compose.ui.unit.dp
 import com.pangora.app.core.designsystem.components.BadgeTone
 import com.pangora.app.core.designsystem.components.PangoraBadge
 import com.pangora.app.core.designsystem.components.PangoraChip
+import com.pangora.app.core.designsystem.components.PangoraIcon
+import com.pangora.app.core.designsystem.components.PangoraIcons
 import com.pangora.app.core.designsystem.components.PangoraOutlinedButton
 import com.pangora.app.core.designsystem.components.PangoraPrimaryButton
 import com.pangora.app.core.designsystem.components.PangoraTextField
@@ -128,7 +126,7 @@ fun ReviewIngredientsScreen(
                             Text(ing.amount, style = MaterialTheme.typography.bodySmall, color = Neutral500)
                         }
                         IconButton(onClick = { onRemoveIngredient(ing.id) }) {
-                            Icon(Icons.Rounded.DeleteOutline, contentDescription = "Hapus", tint = SemanticError, modifier = Modifier.size(20.dp))
+                            PangoraIcon(PangoraIcons.Trash2, contentDescription = "Hapus", tint = SemanticError, size = 20.dp)
                         }
                     }
                 }
@@ -138,7 +136,7 @@ fun ReviewIngredientsScreen(
                 Spacer(Modifier.height(PangoraSpace.Xs))
                 PangoraOutlinedButton(
                     text = "Tambah Bahan Manual",
-                    leadingIcon = Icons.Rounded.Add,
+                    leadingIcon = PangoraIcons.Plus,
                     onClick = { showAddSheet = true }
                 )
             }

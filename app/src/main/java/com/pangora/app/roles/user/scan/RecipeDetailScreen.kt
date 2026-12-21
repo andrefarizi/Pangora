@@ -20,13 +20,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Bookmark
-import androidx.compose.material.icons.rounded.BookmarkBorder
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -44,6 +37,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.pangora.app.core.data.formatRupiah
 import com.pangora.app.core.designsystem.components.PangoraCircleIconButton
+import com.pangora.app.core.designsystem.components.PangoraIcon
+import com.pangora.app.core.designsystem.components.PangoraIcons
 import com.pangora.app.core.designsystem.components.PangoraOutlinedButton
 import com.pangora.app.core.designsystem.components.PangoraPrimaryButton
 import com.pangora.app.core.designsystem.components.PangoraSectionHeader
@@ -96,18 +91,18 @@ fun RecipeDetailScreen(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     PangoraCircleIconButton(
-                        icon = Icons.AutoMirrored.Rounded.ArrowBack,
+                        icon = PangoraIcons.ArrowLeft,
                         contentDescription = "Kembali",
                         onClick = onBackClick
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         PangoraCircleIconButton(
-                            icon = Icons.Rounded.Share,
+                            icon = PangoraIcons.Share2,
                             contentDescription = "Bagikan",
                             onClick = onShareClick
                         )
                         PangoraCircleIconButton(
-                            icon = if (isBookmarked) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
+                            icon = PangoraIcons.Bookmark,
                             contentDescription = "Simpan",
                             iconTint = if (isBookmarked) Primary600 else Neutral900,
                             onClick = onToggleBookmark
@@ -188,7 +183,7 @@ fun RecipeDetailScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = Primary600, modifier = Modifier.size(18.dp))
+                                    PangoraIcon(PangoraIcons.CircleCheck, contentDescription = null, tint = Primary600, size = 18.dp)
                                     Text(ing.name, style = MaterialTheme.typography.bodyMedium, color = Neutral900, modifier = Modifier.weight(1f))
                                     Text(ing.amount, style = MaterialTheme.typography.bodySmall, color = Neutral500)
                                 }

@@ -1,5 +1,6 @@
 package com.pangora.app.roles.user.scan
 
+import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -27,15 +28,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowForward
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.FlashOff
-import androidx.compose.material.icons.rounded.FlashOn
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.WarningAmber
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -47,6 +39,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -57,6 +50,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.pangora.app.R
+import com.pangora.app.core.designsystem.components.PangoraIcon
+import com.pangora.app.core.designsystem.components.PangoraIcons
 import com.pangora.app.core.designsystem.components.PangoraOutlinedButton
 import com.pangora.app.core.designsystem.components.PangoraYellowButton
 import com.pangora.app.core.designsystem.theme.Accent500
@@ -95,6 +90,12 @@ fun ScanCameraScreen(
         animationSpec = infiniteRepeatable(tween(1800, easing = LinearEasing), RepeatMode.Reverse),
         label = "scanLinePos"
     )
+    val pulse by infinite.animateFloat(
+        initialValue = 0.35f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(650, easing = LinearEasing), RepeatMode.Reverse),
+        label = "dotPulse"
+    )
 
     Column(
         modifier = Modifier
@@ -111,7 +112,7 @@ fun ScanCameraScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = onCloseClick) {
-                Icon(Icons.Rounded.Close, contentDescription = "Tutup", tint = Neutral0)
+                PangoraIcon(PangoraIcons.X, contentDescription = "Tutup", tint = Neutral0, size = 24.dp)
             }
             Text(
                 "Scan Bahan",
@@ -119,10 +120,11 @@ fun ScanCameraScreen(
                 color = Neutral0
             )
             IconButton(onClick = { flashOn = !flashOn }) {
-                Icon(
-                    imageVector = if (flashOn) Icons.Rounded.FlashOn else Icons.Rounded.FlashOff,
+                PangoraIcon(
+                    icon = PangoraIcons.Zap,
                     contentDescription = "Flash",
-                    tint = if (flashOn) Accent500 else Neutral0
+                    tint = if (flashOn) Accent500 else Neutral0.copy(alpha = 0.65f),
+                    size = 22.dp
                 )
             }
         }
@@ -180,6 +182,22 @@ fun ScanCameraScreen(
                 contentScale = ContentScale.Fit
             )
 
+            // Guidance pill
+            Surface(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = 14.dp),
+                shape = PangoraRadius.ShapePill,
+                color = ScannerBg.copy(alpha = 0.78f)
+            ) {
+                Text(
+                    text = "Arahkan kamera ke bahan makanan",
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
+                    color = Neutral0,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+                )
+            }
+
             // Green Corner Brackets + Scanning Beam
             Canvas(modifier = Modifier.fillMaxSize().padding(14.dp)) {
                 val len = 34.dp.toPx()
@@ -205,9 +223,9 @@ fun ScanCameraScreen(
             }
 
             if (state == ScanState.DETECTED) {
-                DetectedTag("Telur", Modifier.align(Alignment.TopEnd).padding(top = 64.dp, end = 22.dp))
+                DetectedTag("Telur", Modifier.align(Alignment.TopEnd).padding(top = 72.dp, end = 20.dp))
                 DetectedTag("Bayam", Modifier.align(Alignment.CenterStart).padding(start = 18.dp))
-                DetectedTag("Tempe", Modifier.align(Alignment.BottomCenter).padding(bottom = 52.dp))
+                DetectedTag("Tempe", Modifier.align(Alignment.BottomCenter).padding(bottom = 48.dp))
             }
         }
 
@@ -228,6 +246,32 @@ fun ScanCameraScreen(
             ) {
                 when (state) {
                     ScanState.SCANNING -> {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(10.dp)
+                                    .alpha(pulse)
+                                    .clip(CircleShape)
+                                    .background(Primary400)
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(10.dp)
+                                    .alpha(1f - (pulse - 0.35f) * 0.6f)
+                                    .clip(CircleShape)
+                                    .background(Primary400)
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(10.dp)
+                                    .alpha(pulse)
+                                    .clip(CircleShape)
+                                    .background(Primary400)
+                            )
+                        }
                         Text(
                             "Memindai bahan di depanmu…",
                             style = MaterialTheme.typography.titleLarge,
@@ -256,13 +300,13 @@ fun ScanCameraScreen(
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            DarkIngredientChip("Telur")
-                            DarkIngredientChip("Tempe")
-                            DarkIngredientChip("Bayam")
+                            DarkIngredientChip("Telur", R.drawable.img_ilustrasi_telur)
+                            DarkIngredientChip("Tempe", R.drawable.img_ilustrasi_tempe)
+                            DarkIngredientChip("Bayam", R.drawable.img_ilustrasi_sayur)
                         }
                         PangoraYellowButton(
                             text = "Cari Resep (3)",
-                            trailingIcon = Icons.AutoMirrored.Rounded.ArrowForward,
+                            trailingIcon = PangoraIcons.ArrowRight,
                             onClick = onFindRecipesClick
                         )
                         Text(
@@ -278,7 +322,7 @@ fun ScanCameraScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Icon(Icons.Rounded.WarningAmber, contentDescription = null, tint = Accent500)
+                            PangoraIcon(PangoraIcons.CircleAlert, contentDescription = null, tint = Accent500, size = 24.dp)
                             Text("Bahan belum terbaca", style = MaterialTheme.typography.titleLarge, color = Neutral0)
                         }
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -292,9 +336,9 @@ fun ScanCameraScreen(
                         ) {
                             PangoraOutlinedButton(
                                 text = "Foto Ulang",
-                                leadingIcon = Icons.Rounded.Refresh,
+                                leadingIcon = PangoraIcons.RefreshCw,
                                 borderColor = Primary400,
-                                contentColor = Neutral900,
+                                contentColor = Neutral0,
                                 onClick = { state = ScanState.SCANNING },
                                 modifier = Modifier.weight(1f)
                             )
@@ -330,21 +374,27 @@ private fun DetectedTag(label: String, modifier: Modifier = Modifier) {
                 .background(Primary500),
             contentAlignment = Alignment.Center
         ) {
-            Icon(Icons.Rounded.Add, contentDescription = null, tint = Neutral0, modifier = Modifier.size(12.dp))
+            PangoraIcon(PangoraIcons.Plus, contentDescription = null, tint = Neutral0, size = 12.dp)
         }
     }
 }
 
 @Composable
-private fun DarkIngredientChip(label: String) {
+private fun DarkIngredientChip(label: String, @DrawableRes imageRes: Int) {
     Row(
         modifier = Modifier
             .clip(PangoraRadius.ShapePill)
-            .border(1.dp, Neutral0.copy(alpha = 0.45f), PangoraRadius.ShapePill)
-            .padding(horizontal = 14.dp, vertical = 8.dp),
+            .border(1.dp, Neutral0.copy(alpha = 0.4f), PangoraRadius.ShapePill)
+            .padding(start = 8.dp, end = 10.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
+        Image(
+            painter = painterResource(id = imageRes),
+            contentDescription = label,
+            modifier = Modifier.size(20.dp),
+            contentScale = ContentScale.Fit
+        )
         Text(label, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), color = Neutral0)
         Box(
             modifier = Modifier
@@ -353,7 +403,7 @@ private fun DarkIngredientChip(label: String) {
                 .background(Primary600),
             contentAlignment = Alignment.Center
         ) {
-            Icon(Icons.Rounded.Add, contentDescription = null, tint = Neutral0, modifier = Modifier.size(12.dp))
+            PangoraIcon(PangoraIcons.Plus, contentDescription = null, tint = Neutral0, size = 12.dp)
         }
     }
 }

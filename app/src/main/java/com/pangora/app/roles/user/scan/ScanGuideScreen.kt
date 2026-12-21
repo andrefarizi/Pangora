@@ -17,9 +17,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CameraAlt
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -37,6 +34,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.pangora.app.R
 import com.pangora.app.core.designsystem.components.PangoraConfirmDialog
+import com.pangora.app.core.designsystem.components.PangoraIcons
 import com.pangora.app.core.designsystem.components.PangoraPrimaryButton
 import com.pangora.app.core.designsystem.components.PangoraTopBar
 import com.pangora.app.core.designsystem.theme.Neutral0
@@ -110,7 +108,7 @@ fun ScanGuideScreen(
         Box(modifier = Modifier.padding(PangoraSpace.Lg)) {
             PangoraPrimaryButton(
                 text = "Mulai Scan",
-                leadingIcon = Icons.Rounded.CameraAlt,
+                leadingIcon = PangoraIcons.Camera,
                 onClick = { showPermissionDialog = true }
             )
         }

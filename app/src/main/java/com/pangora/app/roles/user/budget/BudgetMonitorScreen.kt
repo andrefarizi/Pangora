@@ -18,10 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.HelpOutline
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -38,7 +35,10 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.pangora.app.R
 import com.pangora.app.core.data.formatRupiah
 import com.pangora.app.core.designsystem.components.BadgeTone
 import com.pangora.app.core.designsystem.components.BannerTone
@@ -46,6 +46,7 @@ import com.pangora.app.core.designsystem.components.PangoraBadge
 import com.pangora.app.core.designsystem.components.PangoraBudgetRing
 import com.pangora.app.core.designsystem.components.PangoraCircleIconButton
 import com.pangora.app.core.designsystem.components.PangoraFab
+import com.pangora.app.core.designsystem.components.PangoraIcons
 import com.pangora.app.core.designsystem.components.PangoraInfoBanner
 import com.pangora.app.core.designsystem.components.PangoraNutritionStatRow
 import com.pangora.app.core.designsystem.components.PangoraSectionHeader
@@ -106,13 +107,13 @@ fun BudgetMonitorScreen(
                 trailing = {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         PangoraCircleIconButton(
-                            icon = Icons.Rounded.HelpOutline,
+                            icon = PangoraIcons.CircleHelp,
                             contentDescription = "Cara kerja budget",
                             onClick = onGuideClick,
                             size = 38.dp
                         )
                         PangoraCircleIconButton(
-                            icon = Icons.Rounded.Edit,
+                            icon = PangoraIcons.Pencil,
                             contentDescription = "Ubah budget",
                             onClick = onEditBudgetClick,
                             size = 38.dp
@@ -130,7 +131,7 @@ fun BudgetMonitorScreen(
             Spacer(Modifier.height(PangoraSpace.Sm))
 
             if (tabIndex == 2) {
-                MonthlyReportContent()
+                MonthlyReportContent(onHistoryClick = onHistoryClick)
             } else {
                 val isWeek = tabIndex == 1
                 val displayPercent = if (isWeek) percentWeek else percentToday
@@ -240,7 +241,7 @@ fun BudgetMonitorScreen(
 
         PangoraFab(
             text = "Catat",
-            icon = Icons.Rounded.Add,
+            icon = PangoraIcons.Plus,
             onClick = onAddExpenseClick,
             modifier = Modifier
                 .align(Alignment.BottomEnd)
@@ -252,46 +253,150 @@ fun BudgetMonitorScreen(
 
 /** Figma 7.4 Laporan Bulanan */
 @Composable
-private fun MonthlyReportContent() {
+private fun MonthlyReportContent(onHistoryClick: () -> Unit) {
     LazyColumn(
         contentPadding = PaddingValues(start = PangoraSpace.Md, end = PangoraSpace.Md, bottom = 100.dp),
         verticalArrangement = Arrangement.spacedBy(PangoraSpace.Md)
     ) {
+        // Green Hero Card matching Figma 7.4
         item {
-            Surface(shape = PangoraRadius.ShapeXl, color = Neutral0, modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(PangoraSpace.Lg), verticalArrangement = Arrangement.spacedBy(PangoraSpace.Sm)) {
-                    Text("Perbandingan bulan ini", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = Neutral900)
-                    Text("November 2026 · Total Rp560.000", style = MaterialTheme.typography.bodySmall, color = Neutral500)
-                    Spacer(Modifier.height(4.dp))
+            Surface(
+                shape = PangoraRadius.ShapeXl,
+                color = Primary600,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(PangoraSpace.Lg),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        text = "Pengeluaran makan November",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Neutral0.copy(alpha = 0.85f)
+                    )
+                    Text(
+                        text = "Rp560.000",
+                        style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.ExtraBold),
+                        color = Neutral0
+                    )
+                    Text(
+                        text = "dari target Rp750.000",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Neutral0.copy(alpha = 0.8f)
+                    )
                     LinearProgressIndicator(
-                        progress = { 0.70f },
-                        modifier = Modifier.fillMaxWidth().height(12.dp).clip(PangoraRadius.ShapePill),
-                        color = Secondary500,
-                        trackColor = Primary600,
+                        progress = { 560f / 750f },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(10.dp)
+                            .clip(PangoraRadius.ShapePill),
+                        color = Accent500,
+                        trackColor = Neutral0.copy(alpha = 0.25f),
                         strokeCap = StrokeCap.Round
                     )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = "Sisa Rp190.000",
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                            color = Accent500
+                        )
+                        Text(
+                            text = "16 hari lagi",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = Neutral0.copy(alpha = 0.9f)
+                        )
+                    }
+                }
+            }
+        }
+
+        // 3 Illustrated Stat Cards
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                ReportStatCard(R.drawable.img_ilustrasi_uang, "Rp64rb", "Lebih hemat", Modifier.weight(1f))
+                ReportStatCard(R.drawable.img_ilustrasi_api, "9 hari", "Streak", Modifier.weight(1f))
+                ReportStatCard(R.drawable.img_ilustrasi_target, "Rp20rb", "Rata-rata/hari", Modifier.weight(1f))
+            }
+        }
+
+        // Split Green + Yellow bar "Cara makan"
+        item {
+            Surface(shape = PangoraRadius.ShapeXl, color = Neutral0, modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier.padding(PangoraSpace.Lg),
+                    verticalArrangement = Arrangement.spacedBy(PangoraSpace.Sm)
+                ) {
+                    Text(
+                        "Cara makan",
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                        color = Neutral900
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(14.dp)
+                            .clip(PangoraRadius.ShapePill)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .weight(0.30f)
+                                .fillMaxSize()
+                                .background(Primary600)
+                        )
+                        Box(
+                            modifier = Modifier
+                                .weight(0.70f)
+                                .fillMaxSize()
+                                .background(Accent500)
+                        )
+                    }
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Column {
-                            Text("Beli jadi", style = MaterialTheme.typography.labelSmall, color = Neutral500)
-                            Text("Rp392.000 · 70%", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = Secondary500)
+                            Text("Masak sendiri · 30%", style = MaterialTheme.typography.labelSmall, color = Neutral500)
+                            Text("Rp168.000", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = Primary700)
                         }
                         Column(horizontalAlignment = Alignment.End) {
-                            Text("Masak sendiri", style = MaterialTheme.typography.labelSmall, color = Neutral500)
-                            Text("Rp168.000 · 30%", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = Primary700)
+                            Text("Beli jadi · 70%", style = MaterialTheme.typography.labelSmall, color = Neutral500)
+                            Text("Rp392.000", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = Secondary500)
                         }
                     }
                 }
             }
         }
+
+        // Weekly bar chart with topLabels + Lihat riwayat
         item {
             Surface(shape = PangoraRadius.ShapeXl, color = Neutral0, modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(PangoraSpace.Lg)) {
-                    Text("Pengeluaran per minggu", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = Neutral900)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            "Pengeluaran per minggu",
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                            color = Neutral900
+                        )
+                        Text(
+                            "Lihat riwayat ›",
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                            color = Primary700,
+                            modifier = Modifier.clickable(onClick = onHistoryClick)
+                        )
+                    }
                     Spacer(Modifier.height(PangoraSpace.Md))
                     PangoraWeeklyBarChart(
                         labels = listOf("Mgg 1", "Mgg 2", "Mgg 3", "Mgg 4"),
                         values = listOf(140f, 152f, 138f, 130f),
-                        highlightedIndex = 1
+                        highlightedIndex = 1,
+                        topLabels = listOf("Rp140rb", "Rp152rb", "Rp138rb", "Rp130rb")
                     )
                 }
             }
@@ -300,6 +405,46 @@ private fun MonthlyReportContent() {
             PangoraInfoBanner(
                 text = "Keren! Kamu hemat Rp190.000 bulan ini dibanding target Rp750.000 karena rutin masak sendiri.",
                 tone = BannerTone.Success
+            )
+        }
+    }
+}
+
+@Composable
+private fun ReportStatCard(
+    imageRes: Int,
+    value: String,
+    label: String,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier,
+        shape = PangoraRadius.ShapeLg,
+        color = Neutral0
+    ) {
+        Column(
+            modifier = Modifier.padding(vertical = 12.dp, horizontal = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Image(
+                painter = painterResource(id = imageRes),
+                contentDescription = label,
+                modifier = Modifier.size(34.dp),
+                contentScale = ContentScale.Fit
+            )
+            Text(
+                text = value,
+                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
+                color = Neutral900,
+                maxLines = 1
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                color = Neutral500,
+                textAlign = TextAlign.Center,
+                maxLines = 1
             )
         }
     }
