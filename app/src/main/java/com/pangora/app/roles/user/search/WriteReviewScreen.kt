@@ -1,0 +1,147 @@
+package com.pangora.app.roles.user.search
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.pangora.app.core.designsystem.components.PangoraChip
+import com.pangora.app.core.designsystem.components.PangoraPrimaryButton
+import com.pangora.app.core.designsystem.components.PangoraTextField
+import com.pangora.app.core.designsystem.components.PangoraTopBar
+import com.pangora.app.core.designsystem.components.PangoraUploadBox
+import com.pangora.app.core.designsystem.theme.Accent500
+import com.pangora.app.core.designsystem.theme.Neutral200
+import com.pangora.app.core.designsystem.theme.Neutral50
+import com.pangora.app.core.designsystem.theme.Neutral500
+import com.pangora.app.core.designsystem.theme.Neutral900
+import com.pangora.app.core.designsystem.theme.PangoraSpace
+import com.pangora.app.core.designsystem.theme.Primary700
+
+/** Figma 5.7 Tulis Ulasan */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun WriteReviewScreen(
+    menuTitle: String,
+    onBackClick: () -> Unit,
+    onSubmitReview: (Int, String) -> Unit
+) {
+    var stars by remember { mutableIntStateOf(5) }
+    var selectedTags by remember { mutableStateOf(setOf("Enak", "Hemat")) }
+    var comment by remember { mutableStateOf("") }
+    var hasPhoto by remember { mutableStateOf(false) }
+    val ratingLabel = when (stars) {
+        5 -> "Enak banget!"
+        4 -> "Enak"
+        3 -> "Lumayan"
+        2 -> "Kurang"
+        else -> "Perlu perbaikan"
+    }
+    val tags = listOf("Enak", "Hemat", "Porsi pas", "Bersih", "Cepat", "Sayur segar")
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Neutral50)
+            .statusBarsPadding()
+            .navigationBarsPadding()
+    ) {
+        PangoraTopBar(title = "Tulis Ulasan", onBackClick = onBackClick)
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = PangoraSpace.Lg),
+            verticalArrangement = Arrangement.spacedBy(PangoraSpace.Md)
+        ) {
+            Text(menuTitle, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = Neutral900)
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text("Bagaimana rasanya?", style = MaterialTheme.typography.titleLarge, color = Neutral900)
+                Spacer(Modifier.height(PangoraSpace.Sm))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    (1..5).forEach { value ->
+                        Icon(
+                            imageVector = Icons.Rounded.Star,
+                            contentDescription = "$value bintang",
+                            tint = if (value <= stars) Accent500 else Neutral200,
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clickable { stars = value }
+                        )
+                    }
+                }
+                Spacer(Modifier.height(6.dp))
+                Text(ratingLabel, style = MaterialTheme.typography.labelLarge, color = Primary700)
+            }
+
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                tags.forEach { tag ->
+                    PangoraChip(
+                        text = tag,
+                        selected = tag in selectedTags,
+                        onClick = {
+                            selectedTags = if (tag in selectedTags) selectedTags - tag else selectedTags + tag
+                        }
+                    )
+                }
+            }
+
+            PangoraTextField(
+                value = comment,
+                onValueChange = { comment = it },
+                label = "Ceritakan pengalamanmu",
+                placeholder = "Rasa, porsi, atau kesegaran bahannya...",
+                singleLine = false,
+                minLines = 3
+            )
+
+            Text("Tambah foto (opsional)", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), color = Neutral900)
+            PangoraUploadBox(
+                label = if (hasPhoto) "Foto dipilih (ketuk untuk ganti)" else "Unggah foto makanan",
+                subtitle = "Format JPG atau PNG",
+                onClick = { hasPhoto = !hasPhoto }
+            )
+            Spacer(Modifier.height(PangoraSpace.Md))
+        }
+        Box(modifier = Modifier.padding(PangoraSpace.Lg)) {
+            PangoraPrimaryButton(
+                text = "Kirim Ulasan",
+                onClick = { onSubmitReview(stars, comment.ifBlank { "Enak dan pas di budget!" }) }
+            )
+        }
+    }
+}
