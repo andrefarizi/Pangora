@@ -17,10 +17,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.SwapHoriz
-import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -43,6 +39,8 @@ import com.pangora.app.core.designsystem.components.BadgeTone
 import com.pangora.app.core.designsystem.components.PangoraBadge
 import com.pangora.app.core.designsystem.components.PangoraBudgetRing
 import com.pangora.app.core.designsystem.components.PangoraChip
+import com.pangora.app.core.designsystem.components.PangoraIcon
+import com.pangora.app.core.designsystem.components.PangoraIcons
 import com.pangora.app.core.designsystem.components.PangoraPrimaryButton
 import com.pangora.app.core.designsystem.components.PangoraToggle
 import com.pangora.app.core.designsystem.components.PangoraTopBar
@@ -197,7 +195,7 @@ fun AutoMealPlanWizardScreen(
                                     Text("$date · $cost", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = Neutral900)
                                     Text(summary, style = MaterialTheme.typography.bodySmall, color = Neutral500)
                                 }
-                                Icon(Icons.Rounded.SwapHoriz, contentDescription = "Tukar", tint = Primary700)
+                                PangoraIcon(PangoraIcons.RefreshCw, contentDescription = "Tukar", tint = Primary700, size = 20.dp)
                             }
                         }
                     }
@@ -219,11 +217,11 @@ fun AutoMealPlanWizardScreen(
 @Composable
 private fun ChecklistLine(text: String, done: Boolean) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Icon(
-            imageVector = Icons.Rounded.CheckCircle,
+        PangoraIcon(
+            icon = PangoraIcons.CircleCheck,
             contentDescription = null,
             tint = if (done) Primary600 else Neutral100,
-            modifier = Modifier.size(20.dp)
+            size = 20.dp
         )
         Text(text, style = MaterialTheme.typography.bodyMedium, color = if (done) Neutral900 else Neutral500)
     }

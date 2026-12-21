@@ -21,9 +21,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.BookmarkBorder
-import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -42,6 +39,7 @@ import com.pangora.app.core.data.formatRupiah
 import com.pangora.app.core.designsystem.components.PangoraCircleIconButton
 import com.pangora.app.core.designsystem.components.PangoraCollectionCard
 import com.pangora.app.core.designsystem.components.PangoraFab
+import com.pangora.app.core.designsystem.components.PangoraIcons
 import com.pangora.app.core.designsystem.components.PangoraMenuTile
 import com.pangora.app.core.designsystem.components.PangoraPromoBanner
 import com.pangora.app.core.designsystem.components.PangoraRecipeFeedCard
@@ -104,7 +102,7 @@ fun RecipesHubScreen(
                         Text("Masak sendiri, lebih hemat", style = MaterialTheme.typography.bodySmall, color = Neutral500)
                     }
                     PangoraCircleIconButton(
-                        icon = Icons.Rounded.BookmarkBorder,
+                        icon = PangoraIcons.Bookmark,
                         contentDescription = "Koleksi resep",
                         onClick = onCollectionsClick
                     )
@@ -268,7 +266,7 @@ fun RecipesHubScreen(
 
         PangoraFab(
             text = "Tulis Resep",
-            icon = Icons.Rounded.Edit,
+            icon = PangoraIcons.Pencil,
             onClick = onWriteRecipeClick,
             modifier = Modifier
                 .align(Alignment.BottomEnd)

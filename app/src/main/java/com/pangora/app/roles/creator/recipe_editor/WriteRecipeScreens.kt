@@ -21,13 +21,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -52,6 +47,8 @@ import com.pangora.app.core.data.formatRupiah
 import com.pangora.app.core.designsystem.components.BadgeTone
 import com.pangora.app.core.designsystem.components.PangoraBadge
 import com.pangora.app.core.designsystem.components.PangoraChip
+import com.pangora.app.core.designsystem.components.PangoraIcon
+import com.pangora.app.core.designsystem.components.PangoraIcons
 import com.pangora.app.core.designsystem.components.PangoraMenuCard
 import com.pangora.app.core.designsystem.components.PangoraOutlinedButton
 import com.pangora.app.core.designsystem.components.PangoraPrimaryButton
@@ -224,7 +221,7 @@ fun WriteRecipeIngredientsScreen(
                                     Text("${ing.amount} · ${formatRupiah(ing.estimatedPrice)}", style = MaterialTheme.typography.labelSmall, color = Neutral500)
                                 }
                                 IconButton(onClick = { ingredients.remove(ing) }) {
-                                    Icon(Icons.Rounded.DeleteOutline, null, tint = SemanticError, modifier = Modifier.size(18.dp))
+                                    PangoraIcon(PangoraIcons.Trash2, null, tint = SemanticError, size = 18.dp)
                                 }
                             }
                             HorizontalDivider(color = Neutral100)
@@ -236,7 +233,7 @@ fun WriteRecipeIngredientsScreen(
             Row(horizontalArrangement = Arrangement.spacedBy(PangoraSpace.Sm)) {
                 PangoraOutlinedButton(
                     text = "Tambah Bahan",
-                    leadingIcon = Icons.Rounded.Add,
+                    leadingIcon = PangoraIcons.Plus,
                     onClick = { showAddIngredient = true },
                     modifier = Modifier.weight(1f)
                 )
@@ -384,7 +381,7 @@ fun WriteRecipeStepsScreen(
                         Text(txt, style = MaterialTheme.typography.bodyMedium, color = Neutral900, modifier = Modifier.weight(1f))
                         if (steps.size > 1) {
                             IconButton(onClick = { steps.removeAt(idx) }) {
-                                Icon(Icons.Rounded.DeleteOutline, null, tint = SemanticError, modifier = Modifier.size(18.dp))
+                                PangoraIcon(PangoraIcons.Trash2, null, tint = SemanticError, size = 18.dp)
                             }
                         }
                     }
@@ -392,7 +389,7 @@ fun WriteRecipeStepsScreen(
             }
             PangoraOutlinedButton(
                 text = "Tambah Langkah",
-                leadingIcon = Icons.Rounded.Add,
+                leadingIcon = PangoraIcons.Plus,
                 onClick = { showAddStep = true }
             )
         }
@@ -516,7 +513,7 @@ fun RecipeSubmittedScreen(
             modifier = Modifier.size(104.dp).clip(CircleShape).background(Primary100),
             contentAlignment = Alignment.Center
         ) {
-            Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = Primary600, modifier = Modifier.size(56.dp))
+            PangoraIcon(PangoraIcons.CircleCheck, contentDescription = null, tint = Primary600, size = 56.dp)
         }
         Spacer(Modifier.height(PangoraSpace.Lg))
         Text("Resepmu sedang ditinjau", style = MaterialTheme.typography.headlineMedium, color = Neutral900, textAlign = TextAlign.Center)

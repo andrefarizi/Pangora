@@ -16,17 +16,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.Logout
-import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.EmojiEvents
-import androidx.compose.material.icons.rounded.FavoriteBorder
-import androidx.compose.material.icons.rounded.HelpOutline
-import androidx.compose.material.icons.rounded.NotificationsNone
-import androidx.compose.material.icons.rounded.Restaurant
-import androidx.compose.material.icons.rounded.RestaurantMenu
-import androidx.compose.material.icons.rounded.StarOutline
-import androidx.compose.material.icons.rounded.Wallet
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -48,6 +37,7 @@ import com.pangora.app.core.data.formatRupiah
 import com.pangora.app.core.data.formatRupiahShort
 import com.pangora.app.core.designsystem.components.PangoraCircleIconButton
 import com.pangora.app.core.designsystem.components.PangoraConfirmDialog
+import com.pangora.app.core.designsystem.components.PangoraIcons
 import com.pangora.app.core.designsystem.components.PangoraSettingsRow
 import com.pangora.app.core.designsystem.components.PangoraStatCard
 import com.pangora.app.core.designsystem.components.PangoraToggle
@@ -118,7 +108,7 @@ fun ProfileScreen(
                         )
                     }
                     PangoraCircleIconButton(
-                        icon = Icons.Rounded.Edit,
+                        icon = PangoraIcons.Pencil,
                         contentDescription = "Edit profil",
                         onClick = onEditProfileClick
                     )
@@ -158,47 +148,47 @@ fun ProfileScreen(
             Surface(shape = PangoraRadius.ShapeXl, color = Neutral0, modifier = Modifier.fillMaxWidth()) {
                 Column {
                     PangoraSettingsRow(
-                        icon = Icons.Rounded.RestaurantMenu,
+                        icon = PangoraIcons.ChefHat,
                         title = "Dasbor Kreator",
                         subtitle = "4 resep",
                         onClick = onCreatorDashboardClick
                     )
                     HorizontalDivider(color = Neutral100, modifier = Modifier.padding(horizontal = PangoraSpace.Md))
                     PangoraSettingsRow(
-                        icon = Icons.Rounded.StarOutline,
+                        icon = PangoraIcons.Star,
                         title = "Jadi Kreator",
                         subtitle = "Info & syarat",
                         onClick = onBecomeCreatorClick
                     )
                     HorizontalDivider(color = Neutral100, modifier = Modifier.padding(horizontal = PangoraSpace.Md))
                     PangoraSettingsRow(
-                        icon = Icons.Rounded.Restaurant,
+                        icon = PangoraIcons.Utensils,
                         title = "Preferensi makan",
                         subtitle = profile.dietaryPreferences.joinToString(", ").ifBlank { "Semua" },
                         onClick = onPreferencesClick
                     )
                     HorizontalDivider(color = Neutral100, modifier = Modifier.padding(horizontal = PangoraSpace.Md))
                     PangoraSettingsRow(
-                        icon = Icons.Rounded.Wallet,
+                        icon = PangoraIcons.Wallet,
                         title = "Budget makan",
                         subtitle = "${formatRupiah(budget.dailyBudget)}/hari",
                         onClick = onEditBudgetClick
                     )
                     HorizontalDivider(color = Neutral100, modifier = Modifier.padding(horizontal = PangoraSpace.Md))
                     PangoraSettingsRow(
-                        icon = Icons.Rounded.FavoriteBorder,
+                        icon = PangoraIcons.Heart,
                         title = "Favorit",
                         onClick = onFavoritesClick
                     )
                     HorizontalDivider(color = Neutral100, modifier = Modifier.padding(horizontal = PangoraSpace.Md))
                     PangoraSettingsRow(
-                        icon = Icons.Rounded.EmojiEvents,
+                        icon = PangoraIcons.Trophy,
                         title = "Pencapaian",
                         onClick = onAchievementsClick
                     )
                     HorizontalDivider(color = Neutral100, modifier = Modifier.padding(horizontal = PangoraSpace.Md))
                     PangoraSettingsRow(
-                        icon = Icons.Rounded.NotificationsNone,
+                        icon = PangoraIcons.Bell,
                         title = "Pengingat makan",
                         onClick = onRemindersClick,
                         trailing = {
@@ -214,13 +204,13 @@ fun ProfileScreen(
             Surface(shape = PangoraRadius.ShapeXl, color = Neutral0, modifier = Modifier.fillMaxWidth()) {
                 Column {
                     PangoraSettingsRow(
-                        icon = Icons.Rounded.HelpOutline,
+                        icon = PangoraIcons.Info,
                         title = "Bantuan",
                         onClick = onHelpClick
                     )
                     HorizontalDivider(color = Neutral100, modifier = Modifier.padding(horizontal = PangoraSpace.Md))
                     PangoraSettingsRow(
-                        icon = Icons.AutoMirrored.Rounded.Logout,
+                        icon = PangoraIcons.LogOut,
                         title = "Keluar",
                         titleColor = SemanticError,
                         iconTint = SemanticError,

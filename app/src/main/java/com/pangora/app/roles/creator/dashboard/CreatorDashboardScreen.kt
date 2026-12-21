@@ -19,13 +19,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ChatBubbleOutline
-import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.MoreHoriz
-import androidx.compose.material.icons.rounded.PhotoCamera
-import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -45,6 +38,8 @@ import com.pangora.app.core.designsystem.components.BadgeTone
 import com.pangora.app.core.designsystem.components.PangoraBadge
 import com.pangora.app.core.designsystem.components.PangoraCircleIconButton
 import com.pangora.app.core.designsystem.components.PangoraFab
+import com.pangora.app.core.designsystem.components.PangoraIcon
+import com.pangora.app.core.designsystem.components.PangoraIcons
 import com.pangora.app.core.designsystem.components.PangoraNutritionStatTile
 import com.pangora.app.core.designsystem.components.PangoraSectionHeader
 import com.pangora.app.core.designsystem.components.PangoraSegmentedControl
@@ -98,7 +93,7 @@ fun CreatorDashboardScreen(
                 onBackClick = onBackClick,
                 trailing = {
                     PangoraCircleIconButton(
-                        icon = Icons.Rounded.Settings,
+                        icon = PangoraIcons.Settings,
                         contentDescription = "Pengaturan",
                         onClick = onSettingsClick
                     )
@@ -203,7 +198,7 @@ fun CreatorDashboardScreen(
                                     color = Neutral500
                                 )
                             }
-                            Icon(Icons.Rounded.MoreHoriz, contentDescription = null, tint = Neutral500)
+                            PangoraIcon(PangoraIcons.Ellipsis, contentDescription = null, tint = Neutral500, size = 20.dp)
                         }
                     }
                 }
@@ -227,11 +222,11 @@ fun CreatorDashboardScreen(
                                 modifier = Modifier.size(38.dp).clip(CircleShape).background(if (act.isUnread) Neutral0 else Neutral100),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Icon(
-                                    imageVector = if (act.isRecook) Icons.Rounded.PhotoCamera else Icons.Rounded.ChatBubbleOutline,
+                                PangoraIcon(
+                                    icon = if (act.isRecook) PangoraIcons.Camera else PangoraIcons.MessageCircle,
                                     contentDescription = null,
                                     tint = if (act.isUnread) Primary600 else Neutral500,
-                                    modifier = Modifier.size(18.dp)
+                                    size = 18.dp
                                 )
                             }
                             Column(modifier = Modifier.weight(1f)) {
@@ -250,7 +245,7 @@ fun CreatorDashboardScreen(
 
         PangoraFab(
             text = "Tulis Resep",
-            icon = Icons.Rounded.Edit,
+            icon = PangoraIcons.Pencil,
             onClick = onWriteRecipeClick,
             modifier = Modifier
                 .align(Alignment.BottomEnd)

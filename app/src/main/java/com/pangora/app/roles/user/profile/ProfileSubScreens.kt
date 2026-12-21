@@ -23,11 +23,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ExpandLess
-import androidx.compose.material.icons.rounded.ExpandMore
-import androidx.compose.material.icons.rounded.SupportAgent
-import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -41,17 +36,22 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.pangora.app.R
 import com.pangora.app.core.data.formatRupiah
 import com.pangora.app.core.designsystem.components.BadgeTone
 import com.pangora.app.core.designsystem.components.PangoraBadge
 import com.pangora.app.core.designsystem.components.PangoraChip
+import com.pangora.app.core.designsystem.components.PangoraIcon
+import com.pangora.app.core.designsystem.components.PangoraIcons
 import com.pangora.app.core.designsystem.components.PangoraMenuCard
 import com.pangora.app.core.designsystem.components.PangoraOutlinedButton
 import com.pangora.app.core.designsystem.components.PangoraPrimaryButton
@@ -265,16 +265,76 @@ fun AchievementsScreen(
             verticalArrangement = Arrangement.spacedBy(PangoraSpace.Md)
         ) {
             item {
-                Surface(shape = PangoraRadius.ShapeXl, color = Neutral0, modifier = Modifier.fillMaxWidth()) {
-                    Row(
+                // Green #0A835D hero streak card matching Figma 11.5
+                Surface(
+                    shape = PangoraRadius.ShapeXl,
+                    color = Color(0xFF0A835D),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
                         modifier = Modifier.padding(PangoraSpace.Lg),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(PangoraSpace.Md)
+                        verticalArrangement = Arrangement.spacedBy(PangoraSpace.Md)
                     ) {
-                        Image(painterResource(R.drawable.img_ilustrasi_api), null, Modifier.size(64.dp), contentScale = ContentScale.Fit)
-                        Column {
-                            Text("Streak 9 hari", style = MaterialTheme.typography.headlineSmall, color = Neutral900)
-                            Text("Makan sesuai budget 9 hari berturut-turut.", style = MaterialTheme.typography.bodySmall, color = Neutral500)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(PangoraSpace.Md)
+                        ) {
+                            Surface(
+                                shape = CircleShape,
+                                color = Neutral0.copy(alpha = 0.16f),
+                                modifier = Modifier.size(60.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(10.dp)) {
+                                    Image(
+                                        painterResource(R.drawable.img_ilustrasi_api),
+                                        contentDescription = "Streak",
+                                        modifier = Modifier.fillMaxSize(),
+                                        contentScale = ContentScale.Fit
+                                    )
+                                }
+                            }
+                            Column {
+                                Text(
+                                    "Streak 9 hari",
+                                    style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.ExtraBold),
+                                    color = Neutral0
+                                )
+                                Text(
+                                    "Makan sesuai budget 9 hari berturut-turut!",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = Neutral0.copy(alpha = 0.85f)
+                                )
+                            }
+                        }
+                        // 7 day circles: 6 yellow checks + 1 dark green
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            listOf("S", "S", "R", "K", "J", "S", "M").forEachIndexed { idx, day ->
+                                val done = idx < 6
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(32.dp)
+                                            .clip(CircleShape)
+                                            .background(if (done) Accent500 else Color(0xFF065E42)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        if (done) {
+                                            PangoraIcon(PangoraIcons.Check, contentDescription = null, tint = Neutral900, size = 16.dp)
+                                        }
+                                    }
+                                    Text(
+                                        text = day,
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                        color = Neutral0.copy(alpha = 0.85f)
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -299,24 +359,67 @@ fun AchievementsScreen(
                 }
             }
             item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Lencana", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = Neutral900)
+                    Text("3 dari 6", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), color = Primary700)
+                }
+            }
+            item {
+                // 3-col × 2-row badge grid matching Figma 11.5
+                val gridBadges = listOf(
+                    Triple("Master Hemat", true, R.drawable.img_ilustrasi_uang),
+                    Triple("Pejuang Sayur", true, R.drawable.img_ilustrasi_sayur),
+                    Triple("Koki Kos", true, R.drawable.img_ilustrasi_koki),
+                    Triple("Sarapan Rajin", false, R.drawable.img_pengingat_sarapan),
+                    Triple("Streak 30 Hari", false, R.drawable.img_ilustrasi_api),
+                    Triple("Juara Budget", false, R.drawable.img_ilustrasi_piala)
+                )
                 Column(verticalArrangement = Arrangement.spacedBy(PangoraSpace.Sm)) {
-                    achievements.chunked(2).forEach { pair ->
+                    gridBadges.chunked(3).forEach { rowItems ->
                         Row(horizontalArrangement = Arrangement.spacedBy(PangoraSpace.Sm)) {
-                            pair.forEach { badge ->
+                            rowItems.forEach { (title, unlocked, imgRes) ->
                                 Surface(
                                     modifier = Modifier.weight(1f),
                                     shape = PangoraRadius.ShapeLg,
-                                    color = if (badge.unlocked) Neutral0 else Neutral100
+                                    color = if (unlocked) Neutral0 else Neutral100
                                 ) {
                                     Column(
-                                        modifier = Modifier.padding(PangoraSpace.Md),
+                                        modifier = Modifier.padding(vertical = 14.dp, horizontal = 6.dp),
                                         horizontalAlignment = Alignment.CenterHorizontally,
-                                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                                        verticalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
-                                        Image(painterResource(badge.imageRes), badge.title, Modifier.size(56.dp), contentScale = ContentScale.Fit)
-                                        Text(badge.title, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = Neutral900, textAlign = TextAlign.Center)
-                                        Text(badge.description, style = MaterialTheme.typography.labelSmall, color = Neutral500, textAlign = TextAlign.Center)
-                                        PangoraBadge(badge.progressLabel, if (badge.unlocked) BadgeTone.Green else BadgeTone.Neutral)
+                                        Box(
+                                            modifier = Modifier
+                                                .size(50.dp)
+                                                .clip(CircleShape)
+                                                .background(if (unlocked) Primary100.copy(alpha = 0.6f) else Neutral0.copy(alpha = 0.6f)),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            if (unlocked) {
+                                                Image(
+                                                    painterResource(imgRes),
+                                                    contentDescription = title,
+                                                    modifier = Modifier.size(34.dp),
+                                                    contentScale = ContentScale.Fit
+                                                )
+                                            } else {
+                                                PangoraIcon(PangoraIcons.Lock, contentDescription = "Terkunci", tint = Neutral500, size = 20.dp)
+                                            }
+                                        }
+                                        Text(
+                                            text = title,
+                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 11.sp
+                                            ),
+                                            color = if (unlocked) Neutral900 else Neutral500,
+                                            textAlign = TextAlign.Center,
+                                            maxLines = 2
+                                        )
                                     }
                                 }
                             }
@@ -384,7 +487,13 @@ fun HelpCenterScreen(
                     Column(modifier = Modifier.padding(PangoraSpace.Md)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(faq.question, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = Neutral900, modifier = Modifier.weight(1f))
-                            Icon(if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, contentDescription = null, tint = Neutral500)
+                            PangoraIcon(
+                                icon = PangoraIcons.ChevronDown,
+                                contentDescription = null,
+                                tint = Neutral500,
+                                size = 18.dp,
+                                modifier = Modifier.rotate(if (expanded) 180f else 0f)
+                            )
                         }
                         if (expanded) {
                             Spacer(Modifier.height(8.dp))
@@ -397,7 +506,7 @@ fun HelpCenterScreen(
         Box(modifier = Modifier.padding(PangoraSpace.Lg)) {
             PangoraOutlinedButton(
                 text = "Hubungi Tim Pangora",
-                leadingIcon = Icons.Rounded.SupportAgent,
+                leadingIcon = PangoraIcons.Headset,
                 onClick = onContactSupportClick
             )
         }
@@ -450,8 +559,32 @@ fun MealRemindersScreen(
             Spacer(Modifier.height(4.dp))
             Text("Waktu makan", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = Neutral500)
             reminders.forEach { rm ->
+                val imgRes = when (rm.id) {
+                    "rm1" -> R.drawable.img_pengingat_sarapan
+                    "rm2" -> R.drawable.img_pengingat_siang
+                    "rm3" -> R.drawable.img_pengingat_malam
+                    else -> R.drawable.img_pengingat_catat
+                }
                 Surface(shape = PangoraRadius.ShapeLg, color = Neutral0, modifier = Modifier.fillMaxWidth()) {
-                    Row(modifier = Modifier.padding(PangoraSpace.Md), verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        modifier = Modifier.padding(PangoraSpace.Md),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(PangoraSpace.Sm)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(42.dp)
+                                .clip(PangoraRadius.ShapeMd)
+                                .background(Primary100.copy(alpha = 0.55f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Image(
+                                painter = painterResource(id = imgRes),
+                                contentDescription = rm.title,
+                                modifier = Modifier.size(32.dp),
+                                contentScale = ContentScale.Fit
+                            )
+                        }
                         Column(modifier = Modifier.weight(1f)) {
                             Text("${rm.title} · ${rm.time}", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = Neutral900)
                             Text(rm.subtitle, style = MaterialTheme.typography.bodySmall, color = Neutral500)

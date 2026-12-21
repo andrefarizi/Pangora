@@ -1,5 +1,6 @@
 package com.pangora.app.roles.user.mealplan
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -20,16 +21,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.material.icons.rounded.EditCalendar
-import androidx.compose.material.icons.rounded.ShoppingBasket
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -48,6 +40,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.pangora.app.R
 import com.pangora.app.core.data.formatRupiah
@@ -55,6 +48,8 @@ import com.pangora.app.core.designsystem.components.BadgeTone
 import com.pangora.app.core.designsystem.components.PangoraBadge
 import com.pangora.app.core.designsystem.components.PangoraCircleIconButton
 import com.pangora.app.core.designsystem.components.PangoraDayChip
+import com.pangora.app.core.designsystem.components.PangoraIcon
+import com.pangora.app.core.designsystem.components.PangoraIcons
 import com.pangora.app.core.designsystem.components.PangoraMenuCard
 import com.pangora.app.core.designsystem.components.PangoraOutlinedButton
 import com.pangora.app.core.designsystem.components.PangoraPromoBanner
@@ -129,7 +124,7 @@ fun MealPlanScreen(
                     )
                 }
                 PangoraCircleIconButton(
-                    icon = Icons.Rounded.ShoppingBasket,
+                    icon = PangoraIcons.ShoppingBasket,
                     contentDescription = "Daftar belanja",
                     onClick = onShoppingListClick
                 )
@@ -148,23 +143,66 @@ fun MealPlanScreen(
         if (weekIndex == 1) {
             // 10.1 Rencana Kosong
             item {
+                LazyRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    items(listOf("Sen" to "16", "Sel" to "17", "Rab" to "18", "Kam" to "19", "Jum" to "20", "Sab" to "21", "Min" to "22")) { (dLabel, dNum) ->
+                        PangoraDayChip(
+                            dayLabel = dLabel,
+                            dateNumber = dNum,
+                            selected = dNum == "16",
+                            hasPlan = false,
+                            onClick = {}
+                        )
+                    }
+                }
+            }
+            item {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = PangoraSpace.Sm),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Image(
+                        painter = painterResource(id = R.drawable.img_empty_rencana),
+                        contentDescription = "Belum ada rencana",
+                        modifier = Modifier.size(148.dp),
+                        contentScale = ContentScale.Fit
+                    )
+                    Text(
+                        "Belum ada rencana minggu depan",
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                        color = Neutral900,
+                        textAlign = TextAlign.Center
+                    )
+                    Text(
+                        "Pilih cara paling praktis untuk mengisi 7 hari ke depan.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Neutral500,
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
+            item {
                 Column(verticalArrangement = Arrangement.spacedBy(PangoraSpace.Sm)) {
                     PlanOptionCard(
-                        icon = Icons.Rounded.AutoAwesome,
+                        icon = PangoraIcons.WandSparkles,
                         title = "Buat otomatis",
                         badge = "Disarankan",
                         subtitle = "Pangora menyusun 7 hari menu sesuai budget, selera, dan bahan di dapurmu.",
+                        highlighted = true,
                         onClick = onAutoPlanClick
                     )
                     PlanOptionCard(
-                        icon = Icons.Rounded.EditCalendar,
+                        icon = PangoraIcons.Pencil,
                         title = "Susun sendiri",
                         badge = null,
                         subtitle = "Pilih menu untuk tiap waktu makan satu per satu.",
                         onClick = { weekIndex = 0; selectedDayIndex = 6 }
                     )
                     PlanOptionCard(
-                        icon = Icons.Rounded.ContentCopy,
+                        icon = PangoraIcons.RefreshCw,
                         title = "Salin minggu ini",
                         badge = null,
                         subtitle = "Gunakan ulang jadwal makan minggu 9–15 November.",
@@ -227,7 +265,7 @@ fun MealPlanScreen(
             item {
                 PangoraOutlinedButton(
                     text = "Buat Rencana Otomatis",
-                    leadingIcon = Icons.Rounded.AutoAwesome,
+                    leadingIcon = PangoraIcons.WandSparkles,
                     onClick = onAutoPlanClick
                 )
             }
@@ -351,10 +389,10 @@ private fun MealSlotCard(
                         modifier = Modifier.size(28.dp).clip(CircleShape).background(Primary600),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(Icons.Rounded.Check, contentDescription = "Selesai", tint = Neutral0, modifier = Modifier.size(16.dp))
+                        PangoraIcon(PangoraIcons.Check, contentDescription = "Selesai", tint = Neutral0, size = 16.dp)
                     }
                 } else {
-                    Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = Neutral500)
+                    PangoraIcon(PangoraIcons.ChevronRight, contentDescription = null, tint = Neutral500, size = 20.dp)
                 }
             }
         }
@@ -393,7 +431,7 @@ private fun MealSlotCard(
                     modifier = Modifier.size(36.dp).clip(CircleShape).background(Primary50),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(Icons.Rounded.Add, contentDescription = "Tambah menu", tint = Primary700)
+                    PangoraIcon(PangoraIcons.Plus, contentDescription = "Tambah menu", tint = Primary700, size = 20.dp)
                 }
             }
         }
@@ -402,16 +440,22 @@ private fun MealSlotCard(
 
 @Composable
 private fun PlanOptionCard(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    @DrawableRes icon: Int,
     title: String,
     badge: String?,
     subtitle: String,
+    highlighted: Boolean = false,
     onClick: () -> Unit
 ) {
     Surface(
         modifier = Modifier
             .fillMaxWidth()
             .clip(PangoraRadius.ShapeXl)
+            .border(
+                width = if (highlighted) 1.5.dp else 0.dp,
+                color = if (highlighted) Primary600 else Neutral0,
+                shape = PangoraRadius.ShapeXl
+            )
             .clickable(onClick = onClick),
         shape = PangoraRadius.ShapeXl,
         color = Neutral0
@@ -425,7 +469,7 @@ private fun PlanOptionCard(
                 modifier = Modifier.size(44.dp).clip(PangoraRadius.ShapeMd).background(Primary100),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(icon, contentDescription = null, tint = Primary700)
+                PangoraIcon(icon, contentDescription = null, tint = Primary700, size = 22.dp)
             }
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -434,7 +478,7 @@ private fun PlanOptionCard(
                 }
                 Text(subtitle, style = MaterialTheme.typography.bodySmall, color = Neutral500)
             }
-            Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = Neutral500)
+            PangoraIcon(PangoraIcons.ChevronRight, contentDescription = null, tint = Neutral500, size = 20.dp)
         }
     }
 }

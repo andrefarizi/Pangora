@@ -18,11 +18,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.Send
-import androidx.compose.material.icons.rounded.ThumbUp
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -42,6 +38,8 @@ import androidx.compose.ui.unit.dp
 import com.pangora.app.core.designsystem.components.PangoraChip
 import com.pangora.app.core.designsystem.components.PangoraConfirmDialog
 import com.pangora.app.core.designsystem.components.PangoraDangerButton
+import com.pangora.app.core.designsystem.components.PangoraIcon
+import com.pangora.app.core.designsystem.components.PangoraIcons
 import com.pangora.app.core.designsystem.components.PangoraPrimaryButton
 import com.pangora.app.core.designsystem.components.PangoraSegmentedControl
 import com.pangora.app.core.designsystem.components.PangoraTextField
@@ -140,11 +138,11 @@ fun CommentsScreen(
                                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                                 modifier = Modifier.clickable { onToggleLike(cm.id) }
                             ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.ThumbUp,
+                                PangoraIcon(
+                                    icon = PangoraIcons.ThumbsUp,
                                     contentDescription = "Suka",
                                     tint = if (cm.isLiked) Primary600 else Neutral500,
-                                    modifier = Modifier.size(16.dp)
+                                    size = 16.dp
                                 )
                                 Text("${cm.likes}", style = MaterialTheme.typography.labelSmall, color = Neutral500)
                             }
@@ -199,7 +197,7 @@ fun CommentsScreen(
                     },
                     modifier = Modifier.size(46.dp).clip(CircleShape).background(Primary600)
                 ) {
-                    Icon(Icons.AutoMirrored.Rounded.Send, contentDescription = "Kirim", tint = Neutral0)
+                    PangoraIcon(PangoraIcons.Send, contentDescription = "Kirim", tint = Neutral0, size = 20.dp)
                 }
             }
         }
