@@ -31,6 +31,7 @@ val Neutral0 = Color(0xFFFFFFFF)
 val Neutral50 = Color(0xFFFBF8F1)
 val Neutral100 = Color(0xFFF3EFE6)
 val Neutral200 = Color(0xFFE6E2D8)
+val Neutral300 = Color(0xFFCBC6BA)
 val Neutral500 = Color(0xFF5B6B61)
 val Neutral900 = Color(0xFF1B2A21)
 

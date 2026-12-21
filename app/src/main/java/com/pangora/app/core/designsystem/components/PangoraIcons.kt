@@ -8,6 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.pangora.app.R
 
@@ -129,6 +130,22 @@ fun PangoraIcon(
         painter = painterResource(id = iconRes),
         contentDescription = contentDescription,
         modifier = modifier,
+        tint = tint
+    )
+}
+
+@Composable
+fun PangoraIcon(
+    @DrawableRes icon: Int,
+    contentDescription: String?,
+    size: Dp,
+    modifier: Modifier = Modifier,
+    tint: Color = LocalContentColor.current
+) {
+    Icon(
+        painter = painterResource(id = icon),
+        contentDescription = contentDescription,
+        modifier = modifier.size(size),
         tint = tint
     )
 }

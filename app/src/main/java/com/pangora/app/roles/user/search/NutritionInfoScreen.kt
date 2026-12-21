@@ -119,10 +119,11 @@ fun NutritionInfoScreen(
                     horizontalArrangement = Arrangement.spacedBy(PangoraSpace.Lg)
                 ) {
                     PangoraMacroDonutChart(
-                        carbsFraction = carbsPct,
-                        proteinFraction = proteinPct,
-                        fatFraction = fatPct,
-                        calories = menu.calories,
+                        centerValue = "${menu.calories}",
+                        centerLabel = "kkal",
+                        carbsPercent = carbsPct,
+                        proteinPercent = proteinPct,
+                        fatPercent = fatPct,
                         size = 128.dp
                     )
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f)) {
