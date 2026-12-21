@@ -22,13 +22,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CalendarMonth
-import androidx.compose.material.icons.rounded.CenterFocusStrong
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.LocationOn
-import androidx.compose.material.icons.rounded.Notifications
-import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -44,7 +37,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -56,6 +48,8 @@ import com.pangora.app.core.designsystem.components.BadgeTone
 import com.pangora.app.core.designsystem.components.PangoraBudgetHeroCard
 import com.pangora.app.core.designsystem.components.PangoraCategoryTile
 import com.pangora.app.core.designsystem.components.PangoraCircleIconButton
+import com.pangora.app.core.designsystem.components.PangoraIcon
+import com.pangora.app.core.designsystem.components.PangoraIcons
 import com.pangora.app.core.designsystem.components.PangoraInfoBanner
 import com.pangora.app.core.designsystem.components.PangoraMenuCard
 import com.pangora.app.core.designsystem.components.PangoraMenuTile
@@ -163,11 +157,11 @@ fun HomeScreen(
                             color = Neutral500
                         )
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = Icons.Rounded.LocationOn,
+                            PangoraIcon(
+                                icon = PangoraIcons.MapPin,
                                 contentDescription = null,
                                 tint = Primary600,
-                                modifier = Modifier.size(16.dp)
+                                size = 16.dp
                             )
                             Spacer(Modifier.width(2.dp))
                             Text(
@@ -176,16 +170,16 @@ fun HomeScreen(
                                 color = Neutral900,
                                 maxLines = 1
                             )
-                            Icon(
-                                imageVector = Icons.Rounded.KeyboardArrowDown,
+                            PangoraIcon(
+                                icon = PangoraIcons.ChevronDown,
                                 contentDescription = "Pilih lokasi",
                                 tint = Neutral900,
-                                modifier = Modifier.size(18.dp)
+                                size = 18.dp
                             )
                         }
                     }
                     PangoraCircleIconButton(
-                        icon = Icons.Rounded.Notifications,
+                        icon = PangoraIcons.Bell,
                         contentDescription = "Notifikasi",
                         onClick = onNotificationClick,
                         showBadge = unreadNotificationCount > 0
@@ -228,13 +222,13 @@ fun HomeScreen(
                     horizontalArrangement = Arrangement.spacedBy(PangoraSpace.Sm)
                 ) {
                     QuickActionCard(
-                        icon = Icons.Rounded.CenterFocusStrong,
+                        icon = PangoraIcons.ScanLine,
                         label = "Scan Bahan",
                         onClick = onScanClick,
                         modifier = Modifier.weight(1f)
                     )
                     QuickActionCard(
-                        icon = Icons.Rounded.CalendarMonth,
+                        icon = PangoraIcons.CalendarDays,
                         label = "Rencana",
                         onClick = onPlanClick,
                         modifier = Modifier.weight(1f)
@@ -493,7 +487,7 @@ fun HomeScreen(
 
 @Composable
 private fun QuickActionCard(
-    icon: ImageVector,
+    @DrawableRes icon: Int,
     label: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
@@ -518,7 +512,7 @@ private fun QuickActionCard(
                     .background(Primary50),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(icon, contentDescription = label, tint = Primary700, modifier = Modifier.size(22.dp))
+                PangoraIcon(icon, contentDescription = label, tint = Primary700, size = 22.dp)
             }
             Text(
                 text = label,

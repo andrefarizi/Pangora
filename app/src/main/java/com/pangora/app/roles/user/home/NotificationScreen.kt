@@ -18,12 +18,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.LocalFireDepartment
-import androidx.compose.material.icons.rounded.NotificationsActive
-import androidx.compose.material.icons.rounded.RestaurantMenu
-import androidx.compose.material.icons.rounded.Wallet
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -38,6 +32,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.pangora.app.core.designsystem.components.PangoraEmptyState
+import com.pangora.app.core.designsystem.components.PangoraIcon
+import com.pangora.app.core.designsystem.components.PangoraIcons
 import com.pangora.app.core.designsystem.components.PangoraSegmentedControl
 import com.pangora.app.core.designsystem.components.PangoraTopBar
 import com.pangora.app.core.designsystem.theme.Accent100
@@ -122,10 +118,10 @@ fun NotificationScreen(
                     }
                     items(itemsInGroup, key = { it.id }) { entry ->
                         val (icon, bg, tint) = when (entry.type) {
-                            "budget" -> Triple(Icons.Rounded.Wallet, Accent100, Accent700)
-                            "recipe" -> Triple(Icons.Rounded.RestaurantMenu, Primary100, Primary700)
-                            "streak" -> Triple(Icons.Rounded.LocalFireDepartment, Secondary100, Secondary700)
-                            else -> Triple(Icons.Rounded.NotificationsActive, Primary50, Primary600)
+                            "budget" -> Triple(PangoraIcons.Wallet, Accent100, Accent700)
+                            "recipe" -> Triple(PangoraIcons.Utensils, Primary100, Primary700)
+                            "streak" -> Triple(PangoraIcons.Flame, Secondary100, Secondary700)
+                            else -> Triple(PangoraIcons.Bell, Primary50, Primary600)
                         }
                         Surface(
                             modifier = Modifier
@@ -147,7 +143,7 @@ fun NotificationScreen(
                                         .background(bg),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
+                                    PangoraIcon(icon, contentDescription = null, tint = tint, size = 20.dp)
                                 }
                                 Column(modifier = Modifier.weight(1f)) {
                                     Row(

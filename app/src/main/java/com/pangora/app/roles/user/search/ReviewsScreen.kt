@@ -17,9 +17,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Star
-import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -33,6 +30,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.pangora.app.core.designsystem.components.BadgeTone
 import com.pangora.app.core.designsystem.components.PangoraBadge
+import com.pangora.app.core.designsystem.components.PangoraIcon
+import com.pangora.app.core.designsystem.components.PangoraIcons
 import com.pangora.app.core.designsystem.components.PangoraPrimaryButton
 import com.pangora.app.core.designsystem.components.PangoraTopBar
 import com.pangora.app.core.designsystem.theme.Accent500
@@ -80,7 +79,7 @@ fun ReviewsScreen(
                             Text(rating.toString().replace('.', ','), style = MaterialTheme.typography.displayLarge, color = Neutral900)
                             Row {
                                 repeat(5) {
-                                    Icon(Icons.Rounded.Star, contentDescription = null, tint = Accent500, modifier = Modifier.size(16.dp))
+                                    PangoraIcon(PangoraIcons.Star, contentDescription = null, tint = Accent500, size = 16.dp)
                                 }
                             }
                             Text("126 ulasan", style = MaterialTheme.typography.labelSmall, color = Neutral500)
@@ -125,7 +124,7 @@ fun ReviewsScreen(
                             }
                             Row {
                                 repeat(rv.rating) {
-                                    Icon(Icons.Rounded.Star, contentDescription = null, tint = Accent500, modifier = Modifier.size(14.dp))
+                                    PangoraIcon(PangoraIcons.Star, contentDescription = null, tint = Accent500, size = 14.dp)
                                 }
                             }
                         }

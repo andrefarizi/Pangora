@@ -16,12 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Directions
-import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -36,6 +31,8 @@ import com.pangora.app.core.data.formatRupiah
 import com.pangora.app.core.designsystem.components.BadgeTone
 import com.pangora.app.core.designsystem.components.PangoraBadge
 import com.pangora.app.core.designsystem.components.PangoraCircleIconButton
+import com.pangora.app.core.designsystem.components.PangoraIcon
+import com.pangora.app.core.designsystem.components.PangoraIcons
 import com.pangora.app.core.designsystem.components.PangoraMenuCard
 import com.pangora.app.core.designsystem.components.PangoraPrimaryButton
 import com.pangora.app.core.designsystem.theme.Accent500
@@ -81,7 +78,7 @@ fun WarungDetailScreen(
                     contentScale = ContentScale.Fit
                 )
                 PangoraCircleIconButton(
-                    icon = Icons.AutoMirrored.Rounded.ArrowBack,
+                    icon = PangoraIcons.ArrowLeft,
                     contentDescription = "Kembali",
                     onClick = onBackClick,
                     modifier = Modifier
@@ -101,7 +98,7 @@ fun WarungDetailScreen(
                     )
                     Text(warung.name, style = MaterialTheme.typography.headlineMedium, color = Neutral900)
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Icon(Icons.Rounded.Star, contentDescription = null, tint = Accent500, modifier = Modifier.size(16.dp))
+                        PangoraIcon(PangoraIcons.Star, contentDescription = null, tint = Accent500, size = 16.dp)
                         Text(
                             "${warung.rating} (${warung.reviewCount} ulasan) · ${warung.distanceMeters} m · ${warung.openStatus}",
                             style = MaterialTheme.typography.bodySmall,
@@ -156,7 +153,7 @@ fun WarungDetailScreen(
             ) {
                 PangoraPrimaryButton(
                     text = "Petunjuk Rute (${warung.walkMinutes} mnt jalan)",
-                    leadingIcon = Icons.Rounded.Directions,
+                    leadingIcon = PangoraIcons.Navigation,
                     onClick = onRouteClick
                 )
             }

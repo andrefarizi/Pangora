@@ -1,6 +1,6 @@
 package com.pangora.app.roles.user.warung
 
-import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -24,9 +24,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.MyLocation
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -39,15 +36,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.pangora.app.R
 import com.pangora.app.core.data.formatRupiahShort
 import com.pangora.app.core.designsystem.components.PangoraChip
 import com.pangora.app.core.designsystem.components.PangoraCircleIconButton
+import com.pangora.app.core.designsystem.components.PangoraIcons
 import com.pangora.app.core.designsystem.components.PangoraOutlinedButton
 import com.pangora.app.core.designsystem.components.PangoraPrimaryButton
 import com.pangora.app.core.designsystem.components.PangoraSearchBar
@@ -94,8 +92,13 @@ fun WarungMapScreen(
     val selectedWarung = filtered.find { it.id == selectedWarungId } ?: filtered.firstOrNull() ?: warungs.first()
 
     Box(modifier = Modifier.fillMaxSize().background(Color(0xFFF3EFE3))) {
-        // Stylized base map matching Figma Peta Dasar
-        StylizedBaseMap(modifier = Modifier.fillMaxSize())
+        // Real Figma base map
+        Image(
+            painter = painterResource(id = R.drawable.img_peta_dasar),
+            contentDescription = "Peta warung sekitar",
+            modifier = Modifier.fillMaxSize(),
+            contentScale = ContentScale.Crop
+        )
 
         // Interactive Price Pins
         BoxWithConstraints(
@@ -172,7 +175,7 @@ fun WarungMapScreen(
                 horizontalArrangement = Arrangement.spacedBy(PangoraSpace.Xs)
             ) {
                 PangoraCircleIconButton(
-                    icon = Icons.AutoMirrored.Rounded.ArrowBack,
+                    icon = PangoraIcons.ArrowLeft,
                     contentDescription = "Kembali",
                     onClick = onBackClick
                 )
@@ -196,7 +199,7 @@ fun WarungMapScreen(
 
         // Recenter Button
         PangoraCircleIconButton(
-            icon = Icons.Rounded.MyLocation,
+            icon = PangoraIcons.LocateFixed,
             contentDescription = "Pusatkan lokasi",
             onClick = { selectedWarungId = warungs.first().id },
             modifier = Modifier
@@ -269,43 +272,5 @@ fun WarungMapScreen(
                 }
             }
         }
-    }
-}
-
-@Composable
-internal fun StylizedBaseMap(modifier: Modifier = Modifier) {
-    Canvas(modifier = modifier) {
-        val w = size.width
-        val h = size.height
-        // Base land
-        drawRect(color = Color(0xFFF3EFE4))
-        // Park area (Taman Kota)
-        drawRoundRect(
-            color = Primary100.copy(alpha = 0.7f),
-            topLeft = Offset(w * 0.54f, h * 0.22f),
-            size = Size(w * 0.34f, h * 0.16f),
-            cornerRadius = CornerRadius(18f, 18f)
-        )
-        // Secondary park
-        drawRoundRect(
-            color = Primary100.copy(alpha = 0.55f),
-            topLeft = Offset(w * 0.0f, h * 0.58f),
-            size = Size(w * 0.22f, h * 0.12f),
-            cornerRadius = CornerRadius(12f, 12f)
-        )
-        // Buildings blocks
-        val blockColor = Color(0xFFE4E0D4)
-        drawRoundRect(blockColor, Offset(w * 0.06f, h * 0.26f), Size(w * 0.14f, h * 0.05f), CornerRadius(8f, 8f))
-        drawRoundRect(blockColor, Offset(w * 0.26f, h * 0.30f), Size(w * 0.10f, h * 0.06f), CornerRadius(8f, 8f))
-        drawRoundRect(blockColor, Offset(w * 0.78f, h * 0.42f), Size(w * 0.14f, h * 0.06f), CornerRadius(8f, 8f))
-        drawRoundRect(blockColor, Offset(w * 0.08f, h * 0.45f), Size(w * 0.12f, h * 0.06f), CornerRadius(8f, 8f))
-        // Main yellow road (Jl. Melati)
-        drawLine(Color(0xFFF7CE76), Offset(0f, h * 0.43f), Offset(w, h * 0.36f), strokeWidth = 18f)
-        // White secondary roads
-        drawLine(Color.White, Offset(w * 0.22f, 0f), Offset(w * 0.18f, h), strokeWidth = 24f)
-        drawLine(Color.White, Offset(w * 0.43f, 0f), Offset(w * 0.38f, h), strokeWidth = 24f)
-        drawLine(Color.White, Offset(w * 0.76f, 0f), Offset(w * 0.80f, h), strokeWidth = 20f)
-        drawLine(Color.White, Offset(0f, h * 0.20f), Offset(w, h * 0.16f), strokeWidth = 20f)
-        drawLine(Color.White, Offset(0f, h * 0.56f), Offset(w, h * 0.50f), strokeWidth = 18f)
     }
 }

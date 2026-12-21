@@ -13,12 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.LocationOn
-import androidx.compose.material.icons.rounded.MyLocation
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
@@ -29,6 +24,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.pangora.app.core.designsystem.components.PangoraIcon
+import com.pangora.app.core.designsystem.components.PangoraIcons
 import com.pangora.app.core.designsystem.components.PangoraOutlinedButton
 import com.pangora.app.core.designsystem.theme.Neutral0
 import com.pangora.app.core.designsystem.theme.Neutral100
@@ -102,11 +99,11 @@ fun LocationPickerSheet(
                                 .background(if (selected) Primary600 else Neutral100),
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.LocationOn,
+                            PangoraIcon(
+                                icon = PangoraIcons.MapPin,
                                 contentDescription = null,
                                 tint = if (selected) Neutral0 else Neutral500,
-                                modifier = Modifier.size(20.dp)
+                                size = 20.dp
                             )
                         }
                         Column(modifier = Modifier.weight(1f)) {
@@ -122,10 +119,11 @@ fun LocationPickerSheet(
                             )
                         }
                         if (selected) {
-                            Icon(
-                                imageVector = Icons.Rounded.CheckCircle,
+                            PangoraIcon(
+                                icon = PangoraIcons.CircleCheck,
                                 contentDescription = null,
-                                tint = Primary600
+                                tint = Primary600,
+                                size = 22.dp
                             )
                         }
                     }
@@ -135,7 +133,7 @@ fun LocationPickerSheet(
             Spacer(Modifier.height(4.dp))
             PangoraOutlinedButton(
                 text = "Gunakan Lokasi Saat Ini (GPS)",
-                leadingIcon = Icons.Rounded.MyLocation,
+                leadingIcon = PangoraIcons.LocateFixed,
                 onClick = onUseCurrentGps
             )
         }

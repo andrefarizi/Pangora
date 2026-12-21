@@ -18,9 +18,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Star
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -34,6 +31,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.pangora.app.core.designsystem.components.PangoraChip
+import com.pangora.app.core.designsystem.components.PangoraIcon
+import com.pangora.app.core.designsystem.components.PangoraIcons
 import com.pangora.app.core.designsystem.components.PangoraPrimaryButton
 import com.pangora.app.core.designsystem.components.PangoraTextField
 import com.pangora.app.core.designsystem.components.PangoraTopBar
@@ -91,13 +90,12 @@ fun WriteReviewScreen(
                 Spacer(Modifier.height(PangoraSpace.Sm))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     (1..5).forEach { value ->
-                        Icon(
-                            imageVector = Icons.Rounded.Star,
+                        PangoraIcon(
+                            icon = PangoraIcons.Star,
                             contentDescription = "$value bintang",
                             tint = if (value <= stars) Accent500 else Neutral200,
-                            modifier = Modifier
-                                .size(44.dp)
-                                .clickable { stars = value }
+                            size = 44.dp,
+                            modifier = Modifier.clickable { stars = value }
                         )
                     }
                 }

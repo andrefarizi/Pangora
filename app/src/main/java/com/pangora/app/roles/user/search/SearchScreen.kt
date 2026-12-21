@@ -9,24 +9,19 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.History
-import androidx.compose.material.icons.rounded.TrendingUp
-import androidx.compose.material3.Icon
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -36,11 +31,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.pangora.app.R
-import com.pangora.app.core.designsystem.components.PangoraCircleIconButton
 import com.pangora.app.core.designsystem.components.PangoraCollectionCard
+import com.pangora.app.core.designsystem.components.PangoraIcon
+import com.pangora.app.core.designsystem.components.PangoraIcons
 import com.pangora.app.core.designsystem.components.PangoraSearchBar
+import com.pangora.app.core.designsystem.components.PangoraTopBar
 import com.pangora.app.core.designsystem.theme.Accent100
 import com.pangora.app.core.designsystem.theme.Neutral0
+import com.pangora.app.core.designsystem.theme.Neutral100
 import com.pangora.app.core.designsystem.theme.Neutral200
 import com.pangora.app.core.designsystem.theme.Neutral50
 import com.pangora.app.core.designsystem.theme.Neutral500
@@ -48,6 +46,7 @@ import com.pangora.app.core.designsystem.theme.Neutral900
 import com.pangora.app.core.designsystem.theme.PangoraRadius
 import com.pangora.app.core.designsystem.theme.PangoraSpace
 import com.pangora.app.core.designsystem.theme.Primary100
+import com.pangora.app.core.designsystem.theme.Primary700
 import com.pangora.app.core.designsystem.theme.Secondary100
 import com.pangora.app.core.designsystem.theme.SemanticInfoSoft
 
@@ -60,8 +59,10 @@ fun SearchScreen(
     onFilterClick: () -> Unit
 ) {
     var query by remember { mutableStateOf("") }
-    val recent = listOf("ayam bakar", "nasi goreng telur", "menu di bawah 10rb")
-    val popular = listOf("soto ayam", "gado-gado", "tempe orek", "bubur ayam", "ayam geprek", "rendang")
+    val recent = remember {
+        mutableStateListOf("ayam bakar", "nasi goreng telur", "menu di bawah 10rb")
+    }
+    val popular = listOf("Ayam geprek", "Nasi goreng", "Bubur ayam", "Mie ayam", "Gado-gado", "Soto")
 
     Column(
         modifier = Modifier
@@ -70,51 +71,78 @@ fun SearchScreen(
             .statusBarsPadding()
             .navigationBarsPadding()
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = PangoraSpace.Md, vertical = PangoraSpace.Sm),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(PangoraSpace.Xs)
-        ) {
-            PangoraCircleIconButton(
-                icon = Icons.AutoMirrored.Rounded.ArrowBack,
-                contentDescription = "Kembali",
-                onClick = onBackClick
-            )
-            PangoraSearchBar(
-                query = query,
-                onQueryChange = { query = it },
-                placeholder = "Cari menu, bahan, atau warung",
-                onFilterClick = onFilterClick,
-                onSearch = { onSearchSubmit(query.ifBlank { "ayam bakar" }) },
-                modifier = Modifier.weight(1f)
-            )
-        }
+        PangoraTopBar(title = "Cari", onBackClick = onBackClick)
+        PangoraSearchBar(
+            query = query,
+            onQueryChange = { query = it },
+            placeholder = "Cari menu, bahan, atau warung",
+            onFilterClick = onFilterClick,
+            onSearch = { onSearchSubmit(query.ifBlank { "ayam bakar" }) },
+            modifier = Modifier.padding(horizontal = PangoraSpace.Md)
+        )
 
         LazyColumn(
             contentPadding = PaddingValues(PangoraSpace.Md),
             verticalArrangement = Arrangement.spacedBy(PangoraSpace.Lg)
         ) {
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(PangoraSpace.Sm)) {
-                    Text(
-                        "Pencarian terakhir",
-                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                        color = Neutral900
-                    )
-                    recent.forEach { term ->
+            if (recent.isNotEmpty()) {
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(PangoraSpace.Xs)) {
                         Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(PangoraRadius.ShapeMd)
-                                .clickable { onSearchSubmit(term) }
-                                .padding(vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(PangoraSpace.Sm)
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(Icons.Rounded.History, contentDescription = null, tint = Neutral500, modifier = Modifier.size(18.dp))
-                            Text(term, style = MaterialTheme.typography.bodyMedium, color = Neutral900, modifier = Modifier.weight(1f))
+                            Text(
+                                "Pencarian terakhir",
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                color = Neutral900
+                            )
+                            Text(
+                                "Hapus",
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                color = Primary700,
+                                modifier = Modifier
+                                    .clip(PangoraRadius.ShapePill)
+                                    .clickable { recent.clear() }
+                                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                            )
+                        }
+                        Surface(
+                            shape = PangoraRadius.ShapeLg,
+                            color = Neutral0,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(modifier = Modifier.padding(horizontal = PangoraSpace.Md)) {
+                                recent.toList().forEachIndexed { idx, term ->
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable { onSearchSubmit(term) }
+                                            .padding(vertical = 12.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(PangoraSpace.Sm)
+                                    ) {
+                                        PangoraIcon(PangoraIcons.Clock, contentDescription = null, tint = Neutral500, size = 18.dp)
+                                        Text(
+                                            term,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = Neutral900,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        PangoraIcon(
+                                            icon = PangoraIcons.X,
+                                            contentDescription = "Hapus",
+                                            tint = Neutral500,
+                                            size = 16.dp,
+                                            modifier = Modifier.clickable { recent.remove(term) }
+                                        )
+                                    }
+                                    if (idx < recent.lastIndex) {
+                                        HorizontalDivider(color = Neutral100)
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -123,62 +151,10 @@ fun SearchScreen(
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(PangoraSpace.Sm)) {
                     Text(
-                        "Jelajahi cepat",
+                        "Sedang populer",
                         style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                         color = Neutral900
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(PangoraSpace.Sm)) {
-                        PangoraCollectionCard(
-                            title = "Di bawah\nRp10rb",
-                            subtitle = "24 menu",
-                            imageRes = R.drawable.img_cari_under10k,
-                            backgroundColor = Primary100,
-                            onClick = { onSearchSubmit("Hemat") },
-                            modifier = Modifier.weight(1f)
-                        )
-                        PangoraCollectionCard(
-                            title = "Tinggi\nProtein",
-                            subtitle = "18 menu",
-                            imageRes = R.drawable.img_cari_protein,
-                            backgroundColor = Secondary100,
-                            onClick = { onSearchSubmit("Protein") },
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(PangoraSpace.Sm)) {
-                        PangoraCollectionCard(
-                            title = "Tanpa\nMasak",
-                            subtitle = "14 menu",
-                            imageRes = R.drawable.img_cari_no_cook,
-                            backgroundColor = Accent100,
-                            onClick = { onSearchSubmit("Tanpa Masak") },
-                            modifier = Modifier.weight(1f)
-                        )
-                        PangoraCollectionCard(
-                            title = "Sarapan\nCepat",
-                            subtitle = "12 menu",
-                            imageRes = R.drawable.img_cari_breakfast,
-                            backgroundColor = SemanticInfoSoft,
-                            onClick = { onSearchSubmit("Sarapan") },
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                }
-            }
-
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(PangoraSpace.Sm)) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Icon(Icons.Rounded.TrendingUp, contentDescription = null, tint = Neutral900, modifier = Modifier.size(18.dp))
-                        Text(
-                            "Pencarian populer",
-                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                            color = Neutral900
-                        )
-                    }
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -186,7 +162,7 @@ fun SearchScreen(
                         popular.forEach { term ->
                             Text(
                                 text = term,
-                                style = MaterialTheme.typography.bodySmall,
+                                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
                                 color = Neutral900,
                                 modifier = Modifier
                                     .clip(PangoraRadius.ShapePill)
@@ -196,6 +172,52 @@ fun SearchScreen(
                                     .padding(horizontal = 14.dp, vertical = 8.dp)
                             )
                         }
+                    }
+                }
+            }
+
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(PangoraSpace.Sm)) {
+                    Text(
+                        "Cari berdasarkan",
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                        color = Neutral900
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(PangoraSpace.Sm)) {
+                        PangoraCollectionCard(
+                            title = "Di bawah\nRp10rb",
+                            subtitle = "48 menu",
+                            imageRes = R.drawable.img_cari_under10k,
+                            backgroundColor = Primary100,
+                            onClick = { onSearchSubmit("Hemat") },
+                            modifier = Modifier.weight(1f)
+                        )
+                        PangoraCollectionCard(
+                            title = "Tinggi\nProtein",
+                            subtitle = "27 menu",
+                            imageRes = R.drawable.img_cari_protein,
+                            backgroundColor = Secondary100,
+                            onClick = { onSearchSubmit("Protein") },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(PangoraSpace.Sm)) {
+                        PangoraCollectionCard(
+                            title = "Tanpa\nMasak",
+                            subtitle = "18 menu",
+                            imageRes = R.drawable.img_cari_no_cook,
+                            backgroundColor = Accent100,
+                            onClick = { onSearchSubmit("Tanpa Masak") },
+                            modifier = Modifier.weight(1f)
+                        )
+                        PangoraCollectionCard(
+                            title = "Sarapan\nCepat",
+                            subtitle = "22 menu",
+                            imageRes = R.drawable.img_cari_breakfast,
+                            backgroundColor = SemanticInfoSoft,
+                            onClick = { onSearchSubmit("Sarapan") },
+                            modifier = Modifier.weight(1f)
+                        )
                     }
                 }
             }

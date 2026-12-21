@@ -1,8 +1,12 @@
 package com.pangora.app.roles.user.search
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -10,8 +14,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -23,10 +29,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.pangora.app.core.designsystem.components.PangoraBudgetRing
+import com.pangora.app.core.designsystem.components.BadgeTone
+import com.pangora.app.core.designsystem.components.PangoraBadge
 import com.pangora.app.core.designsystem.components.PangoraInfoBanner
+import com.pangora.app.core.designsystem.components.PangoraMacroDonutChart
 import com.pangora.app.core.designsystem.components.PangoraTopBar
 import com.pangora.app.core.designsystem.theme.Accent500
 import com.pangora.app.core.designsystem.theme.Neutral0
@@ -36,17 +46,21 @@ import com.pangora.app.core.designsystem.theme.Neutral500
 import com.pangora.app.core.designsystem.theme.Neutral900
 import com.pangora.app.core.designsystem.theme.PangoraRadius
 import com.pangora.app.core.designsystem.theme.PangoraSpace
-import com.pangora.app.core.designsystem.theme.Primary500
 import com.pangora.app.core.designsystem.theme.Primary600
 import com.pangora.app.core.designsystem.theme.SemanticInfo
 import com.pangora.app.core.model.MenuItem
 
 /** Figma 5.5 Info Gizi */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun NutritionInfoScreen(
     menu: MenuItem,
     onBackClick: () -> Unit
 ) {
+    val carbsPct = 0.51f
+    val proteinPct = 0.23f
+    val fatPct = 0.26f
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -62,41 +76,94 @@ fun NutritionInfoScreen(
                 .padding(horizontal = PangoraSpace.Lg),
             verticalArrangement = Arrangement.spacedBy(PangoraSpace.Md)
         ) {
-            Text(menu.title, style = MaterialTheme.typography.titleLarge, color = Neutral900)
+            // Top mini menu card matching Figma 5.5
+            Surface(
+                shape = PangoraRadius.ShapeLg,
+                color = Neutral0,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.padding(PangoraSpace.Sm),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(PangoraSpace.Sm)
+                ) {
+                    Image(
+                        painter = painterResource(id = menu.imageRes),
+                        contentDescription = menu.title,
+                        modifier = Modifier
+                            .size(56.dp)
+                            .clip(PangoraRadius.ShapeMd),
+                        contentScale = ContentScale.Crop
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = menu.title,
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                            color = Neutral900,
+                            maxLines = 1
+                        )
+                        Text(
+                            text = "1 porsi · ± 350 g · ${menu.calories} kkal",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Neutral500
+                        )
+                    }
+                }
+            }
+
+            // 3-segment Macro Donut Chart
             Surface(shape = PangoraRadius.ShapeXl, color = Neutral0, modifier = Modifier.fillMaxWidth()) {
                 Row(
                     modifier = Modifier.padding(PangoraSpace.Lg),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(PangoraSpace.Lg)
                 ) {
-                    PangoraBudgetRing(
-                        percentage = ((menu.calories / 2000f) * 100).toInt(),
-                        size = 110.dp,
-                        progressColor = Primary600
+                    PangoraMacroDonutChart(
+                        carbsFraction = carbsPct,
+                        proteinFraction = proteinPct,
+                        fatFraction = fatPct,
+                        calories = menu.calories,
+                        size = 128.dp
                     )
-                    Column {
-                        Text("${menu.calories}", style = MaterialTheme.typography.headlineLarge, color = Neutral900)
-                        Text("kkal per porsi", style = MaterialTheme.typography.bodyMedium, color = Neutral500)
-                        Text("≈ ${(menu.calories * 100) / 2000}% kebutuhan harian", style = MaterialTheme.typography.labelSmall, color = Primary600)
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f)) {
+                        MacroLegendRow(Accent500, "Karbohidrat", "${menu.carbsG} g (51%)")
+                        MacroLegendRow(Primary600, "Protein", "${menu.proteinG} g (23%)")
+                        MacroLegendRow(SemanticInfo, "Lemak", "${menu.fatG} g (26%)")
                     }
                 }
             }
 
+            // Dibanding kebutuhan harian
             Surface(shape = PangoraRadius.ShapeXl, color = Neutral0, modifier = Modifier.fillMaxWidth()) {
                 Column(
                     modifier = Modifier.padding(PangoraSpace.Lg),
                     verticalArrangement = Arrangement.spacedBy(PangoraSpace.Md)
                 ) {
-                    Text("Rincian Makronutrisi", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = Neutral900)
-                    MacroRow("Karbohidrat", "${menu.carbsG} g · 51%", 0.51f, Accent500)
-                    MacroRow("Protein", "${menu.proteinG} g · 23%", 0.23f, Primary500)
-                    MacroRow("Lemak", "${menu.fatG} g · 26%", 0.26f, SemanticInfo)
-                    MacroRow("Serat", "${menu.fiberG} g", 0.28f, Primary600)
+                    Text(
+                        "Dibanding kebutuhan harian",
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                        color = Neutral900
+                    )
+                    MacroBarRow("Kalori", "${menu.calories} / 2.100 kkal", (menu.calories / 2100f).coerceIn(0f, 1f))
+                    MacroBarRow("Protein", "${menu.proteinG} / 60 g", (menu.proteinG / 60f).coerceIn(0f, 1f))
+                    MacroBarRow("Karbohidrat", "${menu.carbsG} / 300 g", (menu.carbsG / 300f).coerceIn(0f, 1f))
+                    MacroBarRow("Lemak", "${menu.fatG} / 67 g", (menu.fatG / 67f).coerceIn(0f, 1f))
+                    MacroBarRow("Natrium", "780 / 2.000 mg", 780f / 2000f)
                 }
             }
 
+            // Dietary pills
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                PangoraBadge("Halal", BadgeTone.Green)
+                PangoraBadge("Mengandung kedelai", BadgeTone.Yellow)
+                PangoraBadge("Pedas sedang", BadgeTone.Orange)
+            }
+
             PangoraInfoBanner(
-                text = "Komposisi protein dan serat menu ini cocok untuk menjaga kenyang lebih lama dengan biaya hemat."
+                text = "Angka gizi adalah perkiraan untuk 1 porsi."
             )
             Spacer(Modifier.height(PangoraSpace.Lg))
         }
@@ -104,16 +171,35 @@ fun NutritionInfoScreen(
 }
 
 @Composable
-private fun MacroRow(label: String, value: String, progress: Float, color: Color) {
+private fun MacroLegendRow(color: Color, label: String, value: String) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(10.dp)
+                .clip(CircleShape)
+                .background(color)
+        )
+        Column {
+            Text(label, style = MaterialTheme.typography.labelSmall, color = Neutral500)
+            Text(value, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = Neutral900)
+        }
+    }
+}
+
+@Composable
+private fun MacroBarRow(label: String, value: String, progress: Float) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(label, style = MaterialTheme.typography.bodyMedium, color = Neutral900)
-            Text(value, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = Neutral900)
+            Text(value, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), color = Neutral500)
         }
         LinearProgressIndicator(
             progress = { progress },
             modifier = Modifier.fillMaxWidth().height(8.dp).clip(PangoraRadius.ShapePill),
-            color = color,
+            color = Primary600,
             trackColor = Neutral100,
             strokeCap = StrokeCap.Round
         )

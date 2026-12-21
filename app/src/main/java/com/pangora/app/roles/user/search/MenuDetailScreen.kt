@@ -19,14 +19,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material.icons.rounded.FavoriteBorder
-import androidx.compose.material.icons.rounded.LocationOn
-import androidx.compose.material.icons.rounded.Star
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -46,6 +38,8 @@ import com.pangora.app.core.data.formatRupiah
 import com.pangora.app.core.designsystem.components.BadgeTone
 import com.pangora.app.core.designsystem.components.PangoraBadge
 import com.pangora.app.core.designsystem.components.PangoraCircleIconButton
+import com.pangora.app.core.designsystem.components.PangoraIcon
+import com.pangora.app.core.designsystem.components.PangoraIcons
 import com.pangora.app.core.designsystem.components.PangoraNutritionStatRow
 import com.pangora.app.core.designsystem.components.PangoraPrimaryButton
 import com.pangora.app.core.designsystem.components.PangoraSectionHeader
@@ -112,12 +106,12 @@ fun MenuDetailScreen(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     PangoraCircleIconButton(
-                        icon = Icons.AutoMirrored.Rounded.ArrowBack,
+                        icon = PangoraIcons.ArrowLeft,
                         contentDescription = "Kembali",
                         onClick = onBackClick
                     )
                     PangoraCircleIconButton(
-                        icon = if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                        icon = PangoraIcons.Heart,
                         contentDescription = "Favorit",
                         iconTint = if (isFavorite) SemanticError else Neutral900,
                         onClick = onToggleFavorite
@@ -149,12 +143,12 @@ fun MenuDetailScreen(
                             horizontalArrangement = Arrangement.spacedBy(3.dp),
                             modifier = Modifier.clickable(onClick = onReviewsClick)
                         ) {
-                            Icon(Icons.Rounded.Star, contentDescription = null, tint = Accent500, modifier = Modifier.size(16.dp))
+                            PangoraIcon(PangoraIcons.Star, contentDescription = null, tint = Accent500, size = 16.dp)
                             Text("${menu.rating} (${menu.reviewCount})", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = Neutral900)
                         }
                         if (modeIndex == 0) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Icon(Icons.Rounded.LocationOn, contentDescription = null, tint = Neutral500, modifier = Modifier.size(14.dp))
+                                PangoraIcon(PangoraIcons.MapPin, contentDescription = null, tint = Neutral500, size = 14.dp)
                                 Text("${menu.distanceMeters} m dari kosmu", style = MaterialTheme.typography.labelSmall, color = Neutral500)
                             }
                         }
@@ -240,7 +234,7 @@ fun MenuDetailScreen(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
-                                        Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = Primary600, modifier = Modifier.size(18.dp))
+                                        PangoraIcon(PangoraIcons.CircleCheck, contentDescription = null, tint = Primary600, size = 18.dp)
                                         Text(ing.name, style = MaterialTheme.typography.bodyMedium, color = Neutral900, modifier = Modifier.weight(1f))
                                         Text(ing.amount, style = MaterialTheme.typography.bodySmall, color = Neutral500)
                                     }

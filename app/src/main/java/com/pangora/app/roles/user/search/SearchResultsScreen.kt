@@ -17,11 +17,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Lightbulb
-import androidx.compose.material.icons.rounded.SearchOff
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -40,6 +35,8 @@ import com.pangora.app.core.data.formatRupiah
 import com.pangora.app.core.designsystem.components.BadgeTone
 import com.pangora.app.core.designsystem.components.PangoraChip
 import com.pangora.app.core.designsystem.components.PangoraCircleIconButton
+import com.pangora.app.core.designsystem.components.PangoraIcon
+import com.pangora.app.core.designsystem.components.PangoraIcons
 import com.pangora.app.core.designsystem.components.PangoraMenuCard
 import com.pangora.app.core.designsystem.components.PangoraSearchBar
 import com.pangora.app.core.designsystem.theme.Accent100
@@ -107,7 +104,7 @@ fun SearchResultsScreen(
             horizontalArrangement = Arrangement.spacedBy(PangoraSpace.Xs)
         ) {
             PangoraCircleIconButton(
-                icon = Icons.AutoMirrored.Rounded.ArrowBack,
+                icon = PangoraIcons.ArrowLeft,
                 contentDescription = "Kembali",
                 onClick = onBackClick
             )
@@ -154,7 +151,7 @@ fun SearchResultsScreen(
                                 .background(Accent100),
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(Icons.Rounded.SearchOff, contentDescription = null, tint = Neutral900, modifier = Modifier.size(36.dp))
+                            PangoraIcon(PangoraIcons.SearchX, contentDescription = null, tint = Neutral900, size = 36.dp)
                         }
                         Spacer(Modifier.height(PangoraSpace.Sm))
                         Text("Belum ketemu menu \"$query\"", style = MaterialTheme.typography.titleLarge, color = Neutral900, textAlign = TextAlign.Center)
@@ -230,7 +227,7 @@ private fun TipLine(title: String, subtitle: String) {
                 .background(Primary50),
             contentAlignment = Alignment.Center
         ) {
-            Icon(Icons.Rounded.Lightbulb, contentDescription = null, tint = Primary600, modifier = Modifier.size(16.dp))
+            PangoraIcon(PangoraIcons.Lightbulb, contentDescription = null, tint = Primary600, size = 16.dp)
         }
         Column {
             Text(title, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), color = Neutral900)
