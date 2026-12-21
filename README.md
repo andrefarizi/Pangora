@@ -5,21 +5,21 @@ Dipakai oleh 3 role: **Guest**, **User (Pengguna Harian)**, dan **Kreator Resep*
 Mengimplementasikan seluruh **108 frame High-Fidelity Mobile User** (Section 01–12) dari Figma (*Admin Web* desktop tidak dimasukkan).
 Saat ini berjalan sebagai **Frontend-only interaktif** dengan state terpusat lokal (`PangoraAppState` & `PangoraMockData`) tanpa backend.
 Seluruh **104 ikon Lucide SVG** dan **67 aset gambar/ilustrasi** diambil langsung dari Figma dengan font **Poppins** lokal.
-Dioptimalkan dan diuji pada emulator **Google Pixel 8** (`1080×2400 px`, `420 dpi`, Android API 37).
+Responsif dan kompatibel untuk berbagai jenis serta ukuran ponsel Android (`minSdk 24` ke atas, navigasi gesture maupun 3 tombol).
 
 ## 🛠️ Tech Stack
 
 | Kategori | Teknologi | Kegunaan di Proyek |
 | :--- | :--- | :--- |
 | Mobile Framework & Bahasa | Kotlin `2.2.10` & Jetpack Compose (BOM `2026.02.01`, Material 3) | • Antarmuka dan logika frontend untuk 3 role<br>• State management terpusat (`PangoraAppState` dengan `mutableStateOf`) |
-| Build System & Android SDK | AGP `9.3.3`, Gradle Kotlin DSL & JVM `11` | • Konfigurasi proyek Android (`minSdk 24`, `compileSdk / targetSdk 37`)<br>• Diuji langsung pada emulator Google Pixel 8 |
+| Build System & Android SDK | AGP `9.3.3`, Gradle Kotlin DSL & JVM `11` | • Konfigurasi proyek Android (`minSdk 24`, `compileSdk / targetSdk 37`)<br>• Mendukung berbagai ukuran layar, kepadatan piksel, dan mode navigasi HP Android |
 | Navigasi | AndroidX Navigation Compose (`2.8.9`) | • Pengelolaan seluruh rute Guest, User, dan Kreator (`PangoraRoutes` & `PangoraNavGraph`)<br>• Floating bottom bar 4 tab utama (Beranda, Rencana, Resep, Profil) |
 | Edge-to-Edge & System UI | AndroidX Activity Compose (`1.8.0`) & `WindowCompat` | • Kontras ikon status bar & navigation bar dinamis (terang/gelap per layar)<br>• Adaptasi `statusBarsPadding`, `navigationBarsPadding`, dan `imePadding` untuk keyboard<br>• Splash screen API 31+ (`values-v31/themes.xml`) & ikon launcher adaptif |
 | Data & State Frontend | `PangoraMockData` & `PangoraAppState` | • Simulasi data menu, warung, budget, pengeluaran, resep, rencana makan, dan notifikasi<br>• Mendukung alur interaktif lokal (tambah/hapus catatan, favorit, bookmark, filter, draf resep) |
 | Visualisasi & Grafik | Compose `Canvas` & Material 3 | • Grafik donat makronutrisi 3 segmen (`PangoraMacroDonutChart`)<br>• Cincin progres budget (`PangoraBudgetRing`) & bar chart mingguan (`PangoraWeeklyBarChart`)<br>• Overlay rute peta berbentuk L & bingkai pemindai bahan |
 | Ikon & Aset Figma | 104 Lucide VectorDrawable & 67 Aset PNG Lokal | • Seluruh ikon UI terkonversi ke `res/drawable/ic_lucide_*.xml` melalui `PangoraIcons`<br>• Foto menu, foto langkah masak (`img_cooking_step_1..4`), peta dasar (`img_peta_dasar`), logo transparan, dan ilustrasi lokal tanpa URL sementara |
 | Desain & Tipografi | Figma Design System & Font **Poppins** | • Acuan warna, spacing, radius, dan seluruh komponen `core/designsystem/`<br>• Font Poppins lokal (`Regular`–`ExtraBold`) di `res/font/` |
-| Pengujian | JUnit (`4.13.2`) & Compose UI Test | • Build & verifikasi unit test (`assembleDebug` & `testDebugUnitTest`)<br>• Uji runtime & tangkapan layar pada emulator `Pixel_8` |
+| Pengujian | JUnit (`4.13.2`) & Compose UI Test | • Build & verifikasi unit test (`assembleDebug` & `testDebugUnitTest`)<br>• Uji runtime & tangkapan layar pada emulator Android |
 
 ## 👥 User Requirements per Role
 
