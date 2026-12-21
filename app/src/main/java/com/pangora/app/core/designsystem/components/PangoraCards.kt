@@ -131,7 +131,9 @@ fun PangoraBudgetHeroCard(
                     .clip(PangoraRadius.ShapePill),
                 color = Accent500,
                 trackColor = Primary800.copy(alpha = 0.5f),
-                strokeCap = StrokeCap.Round
+                strokeCap = StrokeCap.Round,
+                gapSize = 0.dp,
+                drawStopIndicator = {}
             )
             Spacer(Modifier.height(10.dp))
             Row(

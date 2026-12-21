@@ -321,7 +321,9 @@ private fun BudgetHero() {
                         .clip(PangoraRadius.ShapePill),
                     color = Accent500,
                     trackColor = Neutral100,
-                    strokeCap = StrokeCap.Round
+                    strokeCap = StrokeCap.Round,
+                    gapSize = 0.dp,
+                    drawStopIndicator = {}
                 )
             }
         }
