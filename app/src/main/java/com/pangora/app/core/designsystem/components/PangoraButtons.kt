@@ -137,6 +137,7 @@ fun PangoraOutlinedButton(
     @DrawableRes leadingIcon: Int? = null,
     borderColor: Color = Primary600,
     contentColor: Color = Primary700,
+    containerColor: Color = Neutral0,
     height: Dp = 50.dp
 ) {
     OutlinedButton(
@@ -148,7 +149,7 @@ fun PangoraOutlinedButton(
         shape = PangoraRadius.ShapeLg,
         border = BorderStroke(1.5.dp, if (enabled) borderColor else Neutral200),
         colors = ButtonDefaults.outlinedButtonColors(
-            containerColor = Neutral0,
+            containerColor = containerColor,
             contentColor = contentColor,
             disabledContentColor = Neutral500
         ),

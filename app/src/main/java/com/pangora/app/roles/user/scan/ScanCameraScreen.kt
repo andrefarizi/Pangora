@@ -339,6 +339,7 @@ fun ScanCameraScreen(
                                 leadingIcon = PangoraIcons.RefreshCw,
                                 borderColor = Primary400,
                                 contentColor = Neutral0,
+                                containerColor = Color.Transparent,
                                 onClick = { state = ScanState.SCANNING },
                                 modifier = Modifier.weight(1f)
                             )

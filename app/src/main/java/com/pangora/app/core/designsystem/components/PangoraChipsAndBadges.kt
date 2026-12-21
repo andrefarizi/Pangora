@@ -96,7 +96,7 @@ fun PangoraChip(
             .background(if (selected) Primary600 else Neutral0)
             .border(1.dp, if (selected) Primary600 else Neutral200, PangoraRadius.ShapePill)
             .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 8.dp),
+            .padding(horizontal = 12.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(
@@ -105,7 +105,8 @@ fun PangoraChip(
                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
             ),
             color = if (selected) Neutral0 else Neutral900,
-            maxLines = 1
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }

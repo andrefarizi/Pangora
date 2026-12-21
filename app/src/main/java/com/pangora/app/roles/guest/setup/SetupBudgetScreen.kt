@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -78,6 +79,7 @@ fun SetupBudgetScreen(
             .background(Neutral50)
             .statusBarsPadding()
             .navigationBarsPadding()
+            .imePadding()
     ) {
         PangoraTopBar(title = "Langkah 2 dari 4", onBackClick = onBackClick)
         Column(
@@ -151,7 +153,8 @@ fun SetupBudgetScreen(
                                 } else {
                                     onUpdate(settings.copy(dailyBudget = amount, monthlyBudget = amount * 30))
                                 }
-                            }
+                            },
+                            modifier = Modifier.fillMaxWidth()
                         )
                     }
                 }
