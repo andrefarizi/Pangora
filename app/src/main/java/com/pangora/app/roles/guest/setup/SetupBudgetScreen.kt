@@ -4,8 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -31,7 +29,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.pangora.app.core.data.formatRupiah
+import com.pangora.app.core.designsystem.components.BannerTone
 import com.pangora.app.core.designsystem.components.PangoraChip
+import com.pangora.app.core.designsystem.components.PangoraInfoBanner
 import com.pangora.app.core.designsystem.components.PangoraPrimaryButton
 import com.pangora.app.core.designsystem.components.PangoraSegmentedControl
 import com.pangora.app.core.designsystem.components.PangoraStepIndicator
@@ -52,7 +52,6 @@ import com.pangora.app.core.model.BudgetSettings
  * - 3.2 Atur Budget (Per Hari)
  * - 3.2b Atur Budget · Per Bulan
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SetupBudgetScreen(
     settings: BudgetSettings,
@@ -66,10 +65,12 @@ fun SetupBudgetScreen(
     var rawText by remember(isMonthly) { mutableStateOf(currentAmount.toString()) }
 
     val presets = if (isMonthly) {
-        listOf(500_000, 750_000, 1_000_000, 1_500_000)
+        listOf(450_000 to "Rp450rb", 600_000 to "Rp600rb", 750_000 to "Rp750rb", 900_000 to "Rp900rb")
     } else {
-        listOf(15_000, 25_000, 35_000, 50_000)
+        listOf(15_000 to "Rp15rb", 20_000 to "Rp20rb", 25_000 to "Rp25rb", 30_000 to "Rp30rb")
     }
+    val effectiveDaily = if (isMonthly) settings.monthlyBudget / 30 else settings.dailyBudget
+    val avgPerMeal = (effectiveDaily / 300) * 100
 
     Column(
         modifier = Modifier
@@ -127,32 +128,40 @@ fun SetupBudgetScreen(
                 prefix = "Rp ",
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 helperText = if (isMonthly) {
-                    "Setara ${formatRupiah(settings.monthlyBudget / 30)} per hari (30 hari)."
+                    "Rata-rata mahasiswa: Rp600.000–900.000 per bulan"
                 } else {
-                    "Setara ${formatRupiah(settings.dailyBudget * 30)} per bulan (30 hari)."
+                    "Rata-rata mahasiswa: Rp20.000–30.000 per hari"
                 }
             )
 
             Spacer(Modifier.height(PangoraSpace.Md))
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                presets.forEach { amount ->
-                    PangoraChip(
-                        text = formatRupiah(amount),
-                        selected = currentAmount == amount,
-                        onClick = {
-                            rawText = amount.toString()
-                            if (isMonthly) {
-                                onUpdate(settings.copy(monthlyBudget = amount, dailyBudget = amount / 30))
-                            } else {
-                                onUpdate(settings.copy(dailyBudget = amount, monthlyBudget = amount * 30))
+                presets.forEach { (amount, shortLabel) ->
+                    Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                        PangoraChip(
+                            text = shortLabel,
+                            selected = currentAmount == amount,
+                            onClick = {
+                                rawText = amount.toString()
+                                if (isMonthly) {
+                                    onUpdate(settings.copy(monthlyBudget = amount, dailyBudget = amount / 30))
+                                } else {
+                                    onUpdate(settings.copy(dailyBudget = amount, monthlyBudget = amount * 30))
+                                }
                             }
-                        }
-                    )
+                        )
+                    }
                 }
             }
+
+            Spacer(Modifier.height(PangoraSpace.Md))
+            PangoraInfoBanner(
+                text = "Dengan ${formatRupiah(effectiveDaily)} kamu bisa makan 3 kali sehari, rata-rata ${formatRupiah(avgPerMeal)} per makan.",
+                tone = BannerTone.Success
+            )
 
             Spacer(Modifier.height(PangoraSpace.Lg))
             Surface(

@@ -14,11 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Egg
-import androidx.compose.material.icons.rounded.Eco
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -35,7 +30,6 @@ import com.pangora.app.R
 import com.pangora.app.core.designsystem.components.PangoraBudgetChipSmall
 import com.pangora.app.core.designsystem.components.PangoraPrimaryButton
 import com.pangora.app.core.designsystem.components.PangoraTextButton
-import com.pangora.app.core.designsystem.theme.Accent500
 import com.pangora.app.core.designsystem.theme.Neutral0
 import com.pangora.app.core.designsystem.theme.Neutral50
 import com.pangora.app.core.designsystem.theme.Neutral500
@@ -43,7 +37,6 @@ import com.pangora.app.core.designsystem.theme.Neutral900
 import com.pangora.app.core.designsystem.theme.PangoraRadius
 import com.pangora.app.core.designsystem.theme.PangoraSpace
 import com.pangora.app.core.designsystem.theme.Primary100
-import com.pangora.app.core.designsystem.theme.Primary600
 import com.pangora.app.core.designsystem.theme.ShadowColorSmall
 
 /** Figma 1.5 Selamat Datang */
@@ -84,19 +77,22 @@ fun WelcomeScreen(
                 modifier = Modifier
                     .align(Alignment.TopStart)
                     .padding(top = 24.dp, start = 4.dp),
-                icon = { Icon(Icons.Rounded.Eco, contentDescription = null, tint = Primary600, modifier = Modifier.size(24.dp)) }
+                imageRes = R.drawable.img_float_sayur,
+                contentDescription = "Sayuran"
             )
             FloatingIconChip(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .padding(top = 42.dp, end = 2.dp),
-                icon = { Icon(Icons.Rounded.Search, contentDescription = null, tint = Primary600, modifier = Modifier.size(24.dp)) }
+                imageRes = R.drawable.img_float_cari,
+                contentDescription = "Cari menu"
             )
             FloatingIconChip(
                 modifier = Modifier
                     .align(Alignment.BottomStart)
                     .padding(bottom = 24.dp, start = 14.dp),
-                icon = { Icon(Icons.Rounded.Egg, contentDescription = null, tint = Accent500, modifier = Modifier.size(24.dp)) }
+                imageRes = R.drawable.img_float_telur_rebus,
+                contentDescription = "Telur rebus"
             )
             PangoraBudgetChipSmall(
                 priceText = "≈ Rp15.000",
@@ -144,18 +140,24 @@ fun WelcomeScreen(
 
 @Composable
 private fun FloatingIconChip(
-    modifier: Modifier = Modifier,
-    icon: @Composable () -> Unit
+    imageRes: Int,
+    contentDescription: String,
+    modifier: Modifier = Modifier
 ) {
     Surface(
         modifier = modifier
-            .size(52.dp)
-            .shadow(4.dp, PangoraRadius.ShapeLg, ambientColor = ShadowColorSmall),
+            .size(56.dp)
+            .shadow(6.dp, PangoraRadius.ShapeLg, ambientColor = ShadowColorSmall),
         shape = PangoraRadius.ShapeLg,
         color = Neutral0
     ) {
-        Box(contentAlignment = Alignment.Center) {
-            icon()
+        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(6.dp)) {
+            Image(
+                painter = painterResource(id = imageRes),
+                contentDescription = contentDescription,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Fit
+            )
         }
     }
 }

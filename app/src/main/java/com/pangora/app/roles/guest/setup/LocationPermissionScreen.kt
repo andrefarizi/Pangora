@@ -1,6 +1,9 @@
 package com.pangora.app.roles.guest.setup
 
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,16 +13,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.DirectionsWalk
-import androidx.compose.material.icons.rounded.LocationOn
-import androidx.compose.material.icons.rounded.Payments
-import androidx.compose.material.icons.rounded.Storefront
-import androidx.compose.material3.Icon
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -31,11 +31,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.pangora.app.core.designsystem.components.PangoraOutlinedButton
+import com.pangora.app.R
+import com.pangora.app.core.designsystem.components.PangoraIcon
+import com.pangora.app.core.designsystem.components.PangoraIcons
 import com.pangora.app.core.designsystem.components.PangoraPrimaryButton
 import com.pangora.app.core.designsystem.components.PangoraTextField
 import com.pangora.app.core.designsystem.components.PangoraTopBar
@@ -48,6 +52,8 @@ import com.pangora.app.core.designsystem.theme.PangoraSpace
 import com.pangora.app.core.designsystem.theme.Primary100
 import com.pangora.app.core.designsystem.theme.Primary50
 import com.pangora.app.core.designsystem.theme.Primary600
+import com.pangora.app.core.designsystem.theme.Primary700
+import com.pangora.app.core.designsystem.theme.ShadowColorSmall
 
 /**
  * Implements Figma frames:
@@ -83,24 +89,54 @@ fun LocationPermissionScreen(
             Column(
                 modifier = Modifier
                     .weight(1f)
+                    .verticalScroll(rememberScrollState())
                     .padding(horizontal = PangoraSpace.Lg),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Spacer(Modifier.height(PangoraSpace.Lg))
+                Spacer(Modifier.height(PangoraSpace.Sm))
+                // Map preview matching Figma 3.5 using real Figma base map
                 Box(
                     modifier = Modifier
-                        .size(116.dp)
-                        .clip(CircleShape)
-                        .background(Primary100),
+                        .fillMaxWidth()
+                        .height(210.dp)
+                        .clip(PangoraRadius.ShapeXl),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.LocationOn,
-                        contentDescription = null,
-                        tint = Primary600,
-                        modifier = Modifier.size(56.dp)
+                    Image(
+                        painter = painterResource(id = R.drawable.img_peta_dasar),
+                        contentDescription = "Pratinjau peta sekitar",
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Crop
                     )
+                    // Green location halo + dot
+                    Box(
+                        modifier = Modifier
+                            .size(92.dp)
+                            .clip(CircleShape)
+                            .background(Primary600.copy(alpha = 0.18f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(22.dp)
+                                .clip(CircleShape)
+                                .background(Neutral0),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(14.dp)
+                                    .clip(CircleShape)
+                                    .background(Primary600)
+                            )
+                        }
+                    }
+                    // Floating price pins
+                    MapPricePin("Rp15rb", Modifier.align(Alignment.TopStart).offset(x = 34.dp, y = 34.dp))
+                    MapPricePin("Rp12rb", Modifier.align(Alignment.TopEnd).offset(x = (-28).dp, y = 58.dp))
+                    MapPricePin("Rp10rb", Modifier.align(Alignment.BottomStart).offset(x = 64.dp, y = (-26).dp))
                 }
+
                 Spacer(Modifier.height(PangoraSpace.Lg))
                 Text(
                     text = "Izinkan akses lokasi",
@@ -115,35 +151,59 @@ fun LocationPermissionScreen(
                     color = Neutral500,
                     textAlign = TextAlign.Center
                 )
-                Spacer(Modifier.height(PangoraSpace.Xl))
+                Spacer(Modifier.height(PangoraSpace.Lg))
 
                 Surface(
-                    shape = PangoraRadius.ShapeLg,
+                    shape = PangoraRadius.ShapeXl,
                     color = Neutral0,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .shadow(4.dp, PangoraRadius.ShapeXl, ambientColor = ShadowColorSmall)
                 ) {
                     Column(
                         modifier = Modifier.padding(PangoraSpace.Md),
                         verticalArrangement = Arrangement.spacedBy(PangoraSpace.Md)
                     ) {
-                        BenefitRow(Icons.Rounded.Storefront, "Warung terdekat", "Lihat jarak, jam buka, dan menu murah")
-                        BenefitRow(Icons.Rounded.Payments, "Harga sesuai daerah", "Estimasi harga mengikuti lokasimu")
-                        BenefitRow(Icons.Rounded.DirectionsWalk, "Rute ke warung", "Petunjuk jalan kaki atau naik motor")
+                        BenefitRow(PangoraIcons.Store, "Warung terdekat", "Lihat jarak, jam buka, dan menu murah")
+                        BenefitRow(PangoraIcons.Receipt, "Harga sesuai daerah", "Estimasi harga mengikuti lokasimu")
+                        BenefitRow(PangoraIcons.Navigation, "Rute ke warung", "Petunjuk jalan kaki atau naik motor")
                     }
                 }
+
+                Spacer(Modifier.height(PangoraSpace.Md))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    PangoraIcon(PangoraIcons.Lock, contentDescription = null, tint = Neutral500, size = 14.dp)
+                    Text(
+                        text = "Lokasimu tidak dibagikan ke pengguna lain.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Neutral500
+                    )
+                }
+                Spacer(Modifier.height(PangoraSpace.Md))
             }
 
             Column(
-                modifier = Modifier.padding(PangoraSpace.Lg),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = PangoraSpace.Lg, vertical = PangoraSpace.Md),
+                horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(PangoraSpace.Xs)
             ) {
                 PangoraPrimaryButton(
                     text = "Izinkan Lokasi",
                     onClick = { onLocationConfirmed("Kos Raka, Jl. Melati", "Jl. Melati No. 14 · 8 warung hemat sekitar") }
                 )
-                PangoraOutlinedButton(
+                Text(
                     text = "Isi alamat manual",
-                    onClick = { showManualForm = true }
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                    color = Primary700,
+                    modifier = Modifier
+                        .clip(PangoraRadius.ShapePill)
+                        .clickable { showManualForm = true }
+                        .padding(horizontal = 16.dp, vertical = 10.dp)
                 )
             }
         } else {
@@ -162,7 +222,8 @@ fun LocationPermissionScreen(
                     value = street,
                     onValueChange = { street = it },
                     label = "Nama jalan / alamat lengkap",
-                    placeholder = "Jl. Melati No. 14"
+                    placeholder = "Jl. Melati No. 14",
+                    leadingIcon = PangoraIcons.MapPin
                 )
                 PangoraTextField(
                     value = district,
@@ -194,7 +255,23 @@ fun LocationPermissionScreen(
 }
 
 @Composable
-private fun BenefitRow(icon: ImageVector, title: String, subtitle: String) {
+private fun MapPricePin(label: String, modifier: Modifier = Modifier) {
+    Surface(
+        modifier = modifier.shadow(4.dp, PangoraRadius.ShapePill, ambientColor = ShadowColorSmall),
+        shape = PangoraRadius.ShapePill,
+        color = Primary600
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+            color = Neutral0,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+        )
+    }
+}
+
+@Composable
+private fun BenefitRow(@DrawableRes icon: Int, title: String, subtitle: String) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(PangoraSpace.Sm)
@@ -202,11 +279,11 @@ private fun BenefitRow(icon: ImageVector, title: String, subtitle: String) {
         Box(
             modifier = Modifier
                 .size(40.dp)
-                .clip(PangoraRadius.ShapeMd)
+                .clip(CircleShape)
                 .background(Primary50),
             contentAlignment = Alignment.Center
         ) {
-            Icon(icon, contentDescription = null, tint = Primary600, modifier = Modifier.size(20.dp))
+            PangoraIcon(icon, contentDescription = null, tint = Primary600, size = 20.dp)
         }
         Column(modifier = Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = Neutral900)

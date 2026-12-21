@@ -9,8 +9,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -25,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.pangora.app.core.designsystem.components.PangoraCircleIconButton
+import com.pangora.app.core.designsystem.components.PangoraIcons
 import com.pangora.app.core.designsystem.components.PangoraOtpInput
 import com.pangora.app.core.designsystem.components.PangoraPrimaryButton
 import com.pangora.app.core.designsystem.theme.Neutral50
@@ -62,7 +61,7 @@ fun VerifyOtpScreen(
     ) {
         Spacer(Modifier.height(PangoraSpace.Sm))
         PangoraCircleIconButton(
-            icon = Icons.AutoMirrored.Rounded.ArrowBack,
+            icon = PangoraIcons.ArrowLeft,
             contentDescription = "Kembali",
             onClick = onBackClick
         )

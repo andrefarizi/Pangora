@@ -1,5 +1,6 @@
 package com.pangora.app.roles.guest.setup
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -13,8 +14,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -23,6 +26,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -30,6 +35,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.pangora.app.R
 import com.pangora.app.core.data.formatRupiah
+import com.pangora.app.core.designsystem.components.PangoraIcon
+import com.pangora.app.core.designsystem.components.PangoraIcons
 import com.pangora.app.core.designsystem.components.PangoraPrimaryButton
 import com.pangora.app.core.designsystem.theme.Neutral0
 import com.pangora.app.core.designsystem.theme.Neutral100
@@ -38,7 +45,10 @@ import com.pangora.app.core.designsystem.theme.Neutral500
 import com.pangora.app.core.designsystem.theme.Neutral900
 import com.pangora.app.core.designsystem.theme.PangoraRadius
 import com.pangora.app.core.designsystem.theme.PangoraSpace
+import com.pangora.app.core.designsystem.theme.Primary50
+import com.pangora.app.core.designsystem.theme.Primary600
 import com.pangora.app.core.designsystem.theme.Primary700
+import com.pangora.app.core.designsystem.theme.ShadowColorSmall
 import com.pangora.app.core.model.BudgetSettings
 import com.pangora.app.core.model.UserProfile
 
@@ -51,7 +61,9 @@ fun SetupCompleteScreen(
     onEditBudget: () -> Unit,
     onEditRestrictions: () -> Unit,
     onEditLocation: () -> Unit,
-    onFinishClick: () -> Unit
+    onEditReminder: () -> Unit = onEditLocation,
+    onFinishClick: () -> Unit,
+    onSkipTour: () -> Unit = onFinishClick
 ) {
     Column(
         modifier = Modifier
@@ -73,7 +85,7 @@ fun SetupCompleteScreen(
                 contentDescription = "Semua siap",
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(180.dp),
+                    .height(176.dp),
                 contentScale = ContentScale.Fit
             )
             Spacer(Modifier.height(PangoraSpace.Md))
@@ -90,21 +102,25 @@ fun SetupCompleteScreen(
                 color = Neutral500,
                 textAlign = TextAlign.Center
             )
-            Spacer(Modifier.height(PangoraSpace.Xl))
+            Spacer(Modifier.height(PangoraSpace.Lg))
 
             Surface(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .shadow(4.dp, PangoraRadius.ShapeXl, ambientColor = ShadowColorSmall),
                 shape = PangoraRadius.ShapeXl,
                 color = Neutral0
             ) {
                 Column(modifier = Modifier.padding(PangoraSpace.Md)) {
                     SummaryRow(
+                        icon = PangoraIcons.UserRound,
                         label = "Profil",
                         value = "${profile.profileType.label} · ${profile.livingPlace}",
                         onEdit = onEditProfile
                     )
                     HorizontalDivider(color = Neutral100, modifier = Modifier.padding(vertical = 12.dp))
                     SummaryRow(
+                        icon = PangoraIcons.Wallet,
                         label = "Budget",
                         value = if (budget.isMonthly) {
                             "${formatRupiah(budget.monthlyBudget)} per bulan"
@@ -115,12 +131,21 @@ fun SetupCompleteScreen(
                     )
                     HorizontalDivider(color = Neutral100, modifier = Modifier.padding(vertical = 12.dp))
                     SummaryRow(
+                        icon = PangoraIcons.Leaf,
                         label = "Pantangan",
                         value = profile.dietaryPreferences.joinToString(", ").ifBlank { "Tidak ada" },
                         onEdit = onEditRestrictions
                     )
                     HorizontalDivider(color = Neutral100, modifier = Modifier.padding(vertical = 12.dp))
                     SummaryRow(
+                        icon = PangoraIcons.Bell,
+                        label = "Pengingat",
+                        value = "3 waktu makan aktif",
+                        onEdit = onEditReminder
+                    )
+                    HorizontalDivider(color = Neutral100, modifier = Modifier.padding(vertical = 12.dp))
+                    SummaryRow(
+                        icon = PangoraIcons.MapPin,
                         label = "Lokasi",
                         value = profile.addressLabel,
                         onEdit = onEditLocation
@@ -130,10 +155,25 @@ fun SetupCompleteScreen(
             Spacer(Modifier.height(PangoraSpace.Lg))
         }
 
-        Box(modifier = Modifier.padding(PangoraSpace.Lg)) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = PangoraSpace.Lg, vertical = PangoraSpace.Md),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(PangoraSpace.Xs)
+        ) {
             PangoraPrimaryButton(
-                text = "Masuk ke Beranda",
+                text = "Mulai Tur Singkat (30 detik)",
                 onClick = onFinishClick
+            )
+            Text(
+                text = "Langsung ke Beranda",
+                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                color = Primary700,
+                modifier = Modifier
+                    .clip(PangoraRadius.ShapePill)
+                    .clickable(onClick = onSkipTour)
+                    .padding(horizontal = 16.dp, vertical = 10.dp)
             )
         }
     }
@@ -141,15 +181,25 @@ fun SetupCompleteScreen(
 
 @Composable
 private fun SummaryRow(
+    @DrawableRes icon: Int,
     label: String,
     value: String,
     onEdit: () -> Unit
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
+        horizontalArrangement = Arrangement.spacedBy(PangoraSpace.Sm),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        Box(
+            modifier = Modifier
+                .size(38.dp)
+                .clip(CircleShape)
+                .background(Primary50),
+            contentAlignment = Alignment.Center
+        ) {
+            PangoraIcon(icon, contentDescription = null, tint = Primary600, size = 18.dp)
+        }
         Column(modifier = Modifier.weight(1f)) {
             Text(label, style = MaterialTheme.typography.bodySmall, color = Neutral500)
             Text(

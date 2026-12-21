@@ -137,7 +137,9 @@ fun PangoraApp() {
             }
             composable(PangoraRoutes.ONBOARDING) {
                 OnboardingScreen(
-                    onFinished = { navController.navigate(PangoraRoutes.REGISTER) }
+                    onFinished = { navController.navigate(PangoraRoutes.REGISTER) },
+                    onBackClick = { navController.popBackStack() },
+                    onLoginClick = { navController.navigate(PangoraRoutes.LOGIN) }
                 )
             }
             composable(PangoraRoutes.REGISTER) {
@@ -242,8 +244,15 @@ fun PangoraApp() {
                     onEditBudget = { navController.navigate(PangoraRoutes.SETUP_BUDGET) },
                     onEditRestrictions = { navController.navigate(PangoraRoutes.SETUP_TASTE) },
                     onEditLocation = { navController.navigate(PangoraRoutes.SETUP_LOCATION) },
+                    onEditReminder = { navController.navigate(PangoraRoutes.SETUP_REMINDER) },
                     onFinishClick = {
                         state.tourStep = 0
+                        navController.navigate(PangoraRoutes.HOME) {
+                            popUpTo(PangoraRoutes.WELCOME) { inclusive = true }
+                        }
+                    },
+                    onSkipTour = {
+                        state.tourStep = null
                         navController.navigate(PangoraRoutes.HOME) {
                             popUpTo(PangoraRoutes.WELCOME) { inclusive = true }
                         }

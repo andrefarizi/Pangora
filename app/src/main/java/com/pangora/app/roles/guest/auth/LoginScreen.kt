@@ -15,10 +15,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Email
-import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -32,6 +28,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.pangora.app.core.designsystem.components.PangoraCircleIconButton
+import com.pangora.app.core.designsystem.components.PangoraIcons
 import com.pangora.app.core.designsystem.components.PangoraPrimaryButton
 import com.pangora.app.core.designsystem.components.PangoraTextField
 import com.pangora.app.core.designsystem.theme.Neutral50
@@ -62,7 +59,7 @@ fun LoginScreen(
     ) {
         Spacer(Modifier.height(PangoraSpace.Sm))
         PangoraCircleIconButton(
-            icon = Icons.AutoMirrored.Rounded.ArrowBack,
+            icon = PangoraIcons.ArrowLeft,
             contentDescription = "Kembali",
             onClick = onBackClick
         )
@@ -86,7 +83,7 @@ fun LoginScreen(
             onValueChange = { email = it },
             label = "Email",
             placeholder = "contoh@email.com",
-            leadingIcon = Icons.Rounded.Email,
+            leadingIcon = PangoraIcons.Mail,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email)
         )
         Spacer(Modifier.height(PangoraSpace.Md))
@@ -95,7 +92,7 @@ fun LoginScreen(
             onValueChange = { password = it },
             label = "Kata sandi",
             placeholder = "Masukkan kata sandi",
-            leadingIcon = Icons.Rounded.Lock,
+            leadingIcon = PangoraIcons.Lock,
             isPassword = true
         )
         Spacer(Modifier.height(PangoraSpace.Xs))
