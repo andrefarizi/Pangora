@@ -13,3 +13,11 @@
 .externalNativeBuild
 .cxx
 local.properties
+node_modules/
+backend/dist/
+backend/.env
+backend/uploads/*
+!backend/uploads/.gitkeep
+admin-web/.next/
+admin-web/.env.local
+admin-web/out/
