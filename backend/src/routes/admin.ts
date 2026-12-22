@@ -1,0 +1,683 @@
+import { Router } from 'express';
+import { z } from 'zod';
+import { query } from '../db/pool';
+import { asyncHandler, HttpError } from '../middleware/errorHandler';
+import { requireAuth, requireRoles } from '../middleware/auth';
+import { logAdminAudit } from '../utils/audit';
+import { slugify } from '../utils/jwt';
+
+const router = Router();
+
+router.use(requireAuth, requireRoles('MODERATOR', 'DATA_ADMIN', 'SUPER_ADMIN'));
+
+// A1 — Overview
+router.get(
+  '/overview',
+  asyncHandler(async (_req, res) => {
+    const [uCnt, recRev, repPen, propPen, warCnt, tickOpen, recentAudit, pubCnt, ingCnt] = await Promise.all([
+      query('SELECT COUNT(*)::int AS cnt FROM users'),
+      query("SELECT COUNT(*)::int AS cnt FROM recipes WHERE status = 'IN_REVIEW'"),
+      query("SELECT COUNT(*)::int AS cnt FROM moderation_reports WHERE status = 'PENDING'"),
+      query("SELECT COUNT(*)::int AS cnt FROM warung_proposals WHERE status = 'PENDING'"),
+      query('SELECT COUNT(*)::int AS cnt FROM warungs'),
+      query("SELECT COUNT(*)::int AS cnt FROM support_tickets WHERE status = 'OPEN'"),
+      query('SELECT * FROM admin_audit_logs ORDER BY created_at DESC LIMIT 8'),
+      query("SELECT COUNT(*)::int AS cnt FROM recipes WHERE status = 'PUBLISHED'"),
+      query('SELECT COUNT(*)::int AS cnt FROM ingredients'),
+    ]);
+
+    const staleRes = await query(
+      `SELECT COUNT(*)::int AS cnt FROM warungs
+       WHERE last_price_survey_at < NOW() - INTERVAL '30 days'`
+    );
+
+    res.json({
+      kpis: {
+        totalUsers: Number(uCnt.rows[0].cnt),
+        publishedRecipes: Number(pubCnt.rows[0].cnt),
+        pendingRecipes: Number(recRev.rows[0].cnt),
+        pendingReports: Number(repPen.rows[0].cnt),
+        pendingWarungProposals: Number(propPen.rows[0].cnt),
+        totalWarungs: Number(warCnt.rows[0].cnt),
+        stalePriceWarungs: Number(staleRes.rows[0].cnt),
+        openTickets: Number(tickOpen.rows[0].cnt),
+        totalIngredients: Number(ingCnt.rows[0].cnt),
+      },
+      weeklyActivity: [
+        { day: 'Sen', recipes: 4, expenses: 18 },
+        { day: 'Sel', recipes: 6, expenses: 24 },
+        { day: 'Rab', recipes: 5, expenses: 22 },
+        { day: 'Kam', recipes: 8, expenses: 29 },
+        { day: 'Jum', recipes: 7, expenses: 31 },
+        { day: 'Sab', recipes: 9, expenses: 26 },
+        { day: 'Min', recipes: 5, expenses: 20 },
+      ],
+      recentAudit: recentAudit.rows,
+    });
+  })
+);
+
+// A2 — Recipes queue
+router.get(
+  '/recipes',
+  asyncHandler(async (req, res) => {
+    const status = String(req.query.status || '').trim().toUpperCase();
+    const q = String(req.query.q || '').trim().toLowerCase();
+    const params: unknown[] = [];
+    const conds: string[] = [];
+
+    if (status && ['DRAFT', 'IN_REVIEW', 'PUBLISHED', 'REJECTED'].includes(status)) {
+      params.push(status);
+      conds.push(`r.status = $${params.length}`);
+    }
+    if (q) {
+      params.push(`%${q}%`);
+      conds.push(`(LOWER(r.title) LIKE $${params.length} OR LOWER(u.full_name) LIKE $${params.length})`);
+    }
+    const where = conds.length > 0 ? `WHERE ${conds.join(' AND ')}` : '';
+    const rRes = await query(
+      `SELECT r.*, u.full_name AS author_name, u.email AS author_email
+       FROM recipes r JOIN users u ON u.id = r.author_id
+       ${where}
+       ORDER BY CASE r.status WHEN 'IN_REVIEW' THEN 1 WHEN 'REJECTED' THEN 2 WHEN 'DRAFT' THEN 3 ELSE 4 END, r.updated_at DESC`,
+      params
+    );
+    res.json({ recipes: rRes.rows });
+  })
+);
+
+// A3 — Recipe review detail
+router.get(
+  '/recipes/:id',
+  asyncHandler(async (req, res) => {
+    const rRes = await query(
+      `SELECT r.*, u.full_name AS author_name, u.email AS author_email, u.handle AS author_handle
+       FROM recipes r JOIN users u ON u.id = r.author_id WHERE r.id = $1`,
+      [req.params.id]
+    );
+    if (rRes.rowCount === 0) throw new HttpError(404, 'Resep tidak ditemukan.');
+    const [ings, steps] = await Promise.all([
+      query('SELECT * FROM recipe_ingredients WHERE recipe_id = $1 ORDER BY sort_order ASC', [req.params.id]),
+      query('SELECT * FROM recipe_steps WHERE recipe_id = $1 ORDER BY step_number ASC', [req.params.id]),
+    ]);
+    res.json({ recipe: rRes.rows[0], ingredients: ings.rows, steps: steps.rows });
+  })
+);
+
+router.patch(
+  '/recipes/:id/review',
+  asyncHandler(async (req, res) => {
+    const body = z
+      .object({
+        decision: z.enum(['APPROVE', 'REJECT']),
+        rejectionReason: z.string().max(400).optional(),
+        estimatedCostPerServing: z.number().int().min(0).optional(),
+        caloriesPerServing: z.number().int().min(0).optional(),
+        proteinPerServing: z.number().min(0).optional(),
+      })
+      .parse(req.body);
+
+    const status = body.decision === 'APPROVE' ? 'PUBLISHED' : 'REJECTED';
+    const updated = await query(
+      `UPDATE recipes SET
+         status = $1,
+         rejection_reason = $2,
+         estimated_cost_per_serving = COALESCE($3, estimated_cost_per_serving),
+         calories_per_serving = COALESCE($4, calories_per_serving),
+         protein_per_serving = COALESCE($5, protein_per_serving),
+         updated_at = NOW()
+       WHERE id = $6
+       RETURNING *`,
+      [
+        status,
+        body.decision === 'REJECT' ? body.rejectionReason || 'Perlu perbaikan data atau foto.' : null,
+        body.estimatedCostPerServing ?? null,
+        body.caloriesPerServing ?? null,
+        body.proteinPerServing ?? null,
+        req.params.id,
+      ]
+    );
+    if (updated.rowCount === 0) throw new HttpError(404, 'Resep tidak ditemukan.');
+    const rec = updated.rows[0];
+
+    await query(
+      `INSERT INTO notifications (user_id, group_label, type, title, body, is_unread, ref_id)
+       VALUES ($1,'Hari ini','recipe',$2,$3,true,$4)`,
+      [
+        rec.author_id,
+        body.decision === 'APPROVE' ? `Resep "${rec.title}" disetujui!` : `Resep "${rec.title}" perlu revisi`,
+        body.decision === 'APPROVE'
+          ? 'Resepmu sekarang tampil di Feed Komunitas Pangora.'
+          : body.rejectionReason || 'Silakan periksa kembali foto, bahan, dan estimasi harga.',
+        rec.id,
+      ]
+    );
+
+    await logAdminAudit({
+      adminId: req.user!.sub,
+      adminName: req.user!.name,
+      action: body.decision === 'APPROVE' ? 'APPROVE_RECIPE' : 'REJECT_RECIPE',
+      entityType: 'RECIPE',
+      entityId: rec.id,
+      details: { title: rec.title, status, reason: body.rejectionReason || null },
+    });
+
+    res.json({ recipe: rec, message: body.decision === 'APPROVE' ? 'Resep diterbitkan.' : 'Resep ditolak.' });
+  })
+);
+
+// A4 — Moderation Reports
+router.get(
+  '/reports',
+  asyncHandler(async (_req, res) => {
+    const rRes = await query(
+      `SELECT mr.*, u.full_name AS reporter_name
+       FROM moderation_reports mr
+       LEFT JOIN users u ON u.id = mr.reporter_id
+       ORDER BY CASE mr.status WHEN 'PENDING' THEN 1 ELSE 2 END, mr.created_at DESC`
+    );
+    res.json({ reports: rRes.rows });
+  })
+);
+
+router.patch(
+  '/reports/:id',
+  asyncHandler(async (req, res) => {
+    const body = z
+      .object({
+        status: z.enum(['RESOLVED', 'DISMISSED']),
+        hideComment: z.boolean().default(false),
+        resolutionNote: z.string().max(400).default(''),
+      })
+      .parse(req.body);
+
+    const updated = await query(
+      `UPDATE moderation_reports SET
+         status = $1, resolution_note = $2, resolved_by = $3, resolved_at = NOW()
+       WHERE id = $4 RETURNING *`,
+      [body.status, body.resolutionNote, req.user!.sub, req.params.id]
+    );
+    if (updated.rowCount === 0) throw new HttpError(404, 'Laporan tidak ditemukan.');
+    const rep = updated.rows[0];
+
+    if (body.hideComment && rep.target_type === 'COMMENT') {
+      await query('UPDATE comments SET is_hidden = TRUE WHERE id::text = $1', [rep.target_id]);
+    }
+
+    await logAdminAudit({
+      adminId: req.user!.sub,
+      adminName: req.user!.name,
+      action: `REPORT_${body.status}`,
+      entityType: 'REPORT',
+      entityId: rep.id,
+      details: { hideComment: body.hideComment, note: body.resolutionNote },
+    });
+    res.json({ report: rep });
+  })
+);
+
+// A5 — Users & Creators
+router.get(
+  '/users',
+  asyncHandler(async (req, res) => {
+    const q = String(req.query.q || '').trim().toLowerCase();
+    const role = String(req.query.role || '').trim().toUpperCase();
+    const params: unknown[] = [];
+    const conds: string[] = [];
+    if (q) {
+      params.push(`%${q}%`);
+      conds.push(`(LOWER(full_name) LIKE $${params.length} OR LOWER(email) LIKE $${params.length})`);
+    }
+    if (role && ['USER', 'CREATOR', 'MODERATOR', 'DATA_ADMIN', 'SUPER_ADMIN'].includes(role)) {
+      params.push(role);
+      conds.push(`role = $${params.length}`);
+    }
+    const where = conds.length > 0 ? `WHERE ${conds.join(' AND ')}` : '';
+    const uRes = await query(
+      `SELECT id, full_name, email, phone, handle, role, account_status, is_creator, streak_days, created_at,
+              (SELECT COUNT(*)::int FROM recipes r WHERE r.author_id = users.id) AS recipe_count
+       FROM users ${where} ORDER BY created_at DESC`,
+      params
+    );
+    res.json({ users: uRes.rows });
+  })
+);
+
+router.patch(
+  '/users/:id/status',
+  asyncHandler(async (req, res) => {
+    const accountStatus = z.enum(['ACTIVE', 'WARNED', 'BLOCKED']).parse(req.body?.accountStatus);
+    const updated = await query(
+      'UPDATE users SET account_status = $1, updated_at = NOW() WHERE id = $2 RETURNING id, full_name, email, role, account_status',
+      [accountStatus, req.params.id]
+    );
+    if (updated.rowCount === 0) throw new HttpError(404, 'Pengguna tidak ditemukan.');
+    await logAdminAudit({
+      adminId: req.user!.sub,
+      adminName: req.user!.name,
+      action: 'UPDATE_USER_STATUS',
+      entityType: 'USER',
+      entityId: req.params.id,
+      details: { accountStatus },
+    });
+    res.json({ user: updated.rows[0] });
+  })
+);
+
+router.patch(
+  '/users/:id/role',
+  requireRoles('SUPER_ADMIN'),
+  asyncHandler(async (req, res) => {
+    const role = z.enum(['USER', 'CREATOR', 'MODERATOR', 'DATA_ADMIN', 'SUPER_ADMIN']).parse(req.body?.role);
+    const isCreator = role === 'CREATOR';
+    const updated = await query(
+      'UPDATE users SET role = $1, is_creator = (is_creator OR $2), updated_at = NOW() WHERE id = $3 RETURNING id, full_name, email, role, account_status',
+      [role, isCreator, req.params.id]
+    );
+    if (updated.rowCount === 0) throw new HttpError(404, 'Pengguna tidak ditemukan.');
+    await logAdminAudit({
+      adminId: req.user!.sub,
+      adminName: req.user!.name,
+      action: 'UPDATE_USER_ROLE',
+      entityType: 'USER',
+      entityId: req.params.id,
+      details: { role },
+    });
+    res.json({ user: updated.rows[0] });
+  })
+);
+
+// A6 — Warungs & Proposals
+router.get(
+  '/warungs',
+  asyncHandler(async (_req, res) => {
+    const wRes = await query(
+      `SELECT w.*,
+              (SELECT COUNT(*)::int FROM warung_menus m WHERE m.warung_id = w.id) AS menu_count,
+              EXTRACT(DAY FROM NOW() - w.last_price_survey_at)::int AS price_age_days
+       FROM warungs w ORDER BY w.name ASC`
+    );
+    res.json({ warungs: wRes.rows });
+  })
+);
+
+router.post(
+  '/warungs',
+  asyncHandler(async (req, res) => {
+    const body = z
+      .object({
+        name: z.string().min(2),
+        address: z.string().min(4),
+        areaTag: z.string().default('Sekitar USU'),
+        description: z.string().default(''),
+        categories: z.string().default('Nasi · Lauk'),
+        priceRange: z.string().default('Rp10–15rb'),
+        lowestPriceIdr: z.number().int().min(1000).default(10000),
+        latitude: z.number().default(3.5621),
+        longitude: z.number().default(98.6565),
+        openTime: z.string().default('07.00'),
+        closeTime: z.string().default('21.00'),
+        acceptsQris: z.boolean().default(true),
+        isHalal: z.boolean().default(true),
+      })
+      .parse(req.body);
+
+    const inserted = await query(
+      `INSERT INTO warungs (slug, name, address, description, area_tag, latitude, longitude, open_time, close_time, categories, price_range, lowest_price_idr, accepts_qris, is_halal, verification_status, last_price_survey_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,'VERIFIED',NOW()) RETURNING *`,
+      [slugify(body.name), body.name, body.address, body.description, body.areaTag, body.latitude, body.longitude, body.openTime, body.closeTime, body.categories, body.priceRange, body.lowestPriceIdr, body.acceptsQris, body.isHalal]
+    );
+    await logAdminAudit({
+      adminId: req.user!.sub,
+      adminName: req.user!.name,
+      action: 'CREATE_WARUNG',
+      entityType: 'WARUNG',
+      entityId: inserted.rows[0].id,
+      details: { name: body.name },
+    });
+    res.status(201).json({ warung: inserted.rows[0] });
+  })
+);
+
+router.patch(
+  '/warungs/:id',
+  asyncHandler(async (req, res) => {
+    const body = z
+      .object({
+        name: z.string().optional(),
+        address: z.string().optional(),
+        lowestPriceIdr: z.number().int().optional(),
+        isOpen: z.boolean().optional(),
+        verificationStatus: z.enum(['PENDING', 'VERIFIED']).optional(),
+        markSurveyed: z.boolean().optional(),
+      })
+      .parse(req.body);
+
+    const updated = await query(
+      `UPDATE warungs SET
+         name = COALESCE($1, name),
+         address = COALESCE($2, address),
+         lowest_price_idr = COALESCE($3, lowest_price_idr),
+         is_open = COALESCE($4, is_open),
+         verification_status = COALESCE($5, verification_status),
+         last_price_survey_at = CASE WHEN $6 = TRUE THEN NOW() ELSE last_price_survey_at END
+       WHERE id = $7 RETURNING *`,
+      [body.name ?? null, body.address ?? null, body.lowestPriceIdr ?? null, body.isOpen ?? null, body.verificationStatus ?? null, body.markSurveyed ?? false, req.params.id]
+    );
+    if (updated.rowCount === 0) throw new HttpError(404, 'Warung tidak ditemukan.');
+    res.json({ warung: updated.rows[0] });
+  })
+);
+
+router.post(
+  '/warungs/:id/menus',
+  asyncHandler(async (req, res) => {
+    const body = z
+      .object({
+        name: z.string().min(2),
+        priceIdr: z.number().int().min(1000),
+        category: z.string().default('Hemat'),
+        caloriesKcal: z.number().int().default(400),
+        proteinG: z.number().default(18),
+      })
+      .parse(req.body);
+
+    const inserted = await query(
+      `INSERT INTO warung_menus (slug, warung_id, name, price_idr, category, calories_kcal, protein_g, is_hemat, badge_label)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *`,
+      [slugify(body.name), req.params.id, body.name, body.priceIdr, body.category, body.caloriesKcal, body.proteinG, body.priceIdr <= 10000, body.priceIdr <= 10000 ? 'Hemat' : 'Sesuai budget']
+    );
+    res.status(201).json({ menu: inserted.rows[0] });
+  })
+);
+
+router.get(
+  '/warung-proposals',
+  asyncHandler(async (_req, res) => {
+    const pRes = await query(
+      `SELECT wp.*, u.full_name AS submitter_name
+       FROM warung_proposals wp
+       LEFT JOIN users u ON u.id = wp.submitted_by
+       ORDER BY CASE wp.status WHEN 'PENDING' THEN 1 ELSE 2 END, wp.created_at DESC`
+    );
+    res.json({ proposals: pRes.rows });
+  })
+);
+
+router.patch(
+  '/warung-proposals/:id',
+  asyncHandler(async (req, res) => {
+    const body = z
+      .object({
+        status: z.enum(['APPROVED', 'REJECTED']),
+        reviewNote: z.string().default(''),
+      })
+      .parse(req.body);
+
+    const pRes = await query(
+      'UPDATE warung_proposals SET status = $1, review_note = $2 WHERE id = $3 RETURNING *',
+      [body.status, body.reviewNote, req.params.id]
+    );
+    if (pRes.rowCount === 0) throw new HttpError(404, 'Usulan warung tidak ditemukan.');
+    const prop = pRes.rows[0];
+
+    if (body.status === 'APPROVED') {
+      await query(
+        `INSERT INTO warungs (slug, name, address, description, area_tag, latitude, longitude, categories, price_range, lowest_price_idr, verification_status, last_price_survey_at)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,'Usulan Komunitas',$8,$9,'VERIFIED',NOW())`,
+        [slugify(prop.warung_name), prop.warung_name, prop.address, prop.menu_sample, prop.area_tag, prop.latitude, prop.longitude, `Rp${Math.round(prop.suggested_price_idr / 1000)}rb`, prop.suggested_price_idr]
+      );
+    }
+    await logAdminAudit({
+      adminId: req.user!.sub,
+      adminName: req.user!.name,
+      action: `WARUNG_PROPOSAL_${body.status}`,
+      entityType: 'WARUNG_PROPOSAL',
+      entityId: prop.id,
+      details: { warungName: prop.warung_name },
+    });
+    res.json({ proposal: prop });
+  })
+);
+
+// A7 — Ingredients TKPI CRUD
+router.get(
+  '/ingredients',
+  asyncHandler(async (_req, res) => {
+    const result = await query('SELECT * FROM ingredients ORDER BY category ASC, name ASC');
+    res.json({ ingredients: result.rows });
+  })
+);
+
+const ingSchema = z.object({
+  name: z.string().min(1),
+  category: z.enum(['SAYUR', 'LAUK', 'BUMBU', 'POKOK', 'BUAH']),
+  defaultUnit: z.string().default('100g'),
+  avgPriceIdr: z.number().int().min(100),
+  caloriesPer100g: z.number().int().min(0),
+  proteinPer100g: z.number().min(0),
+  carbsPer100g: z.number().min(0).default(0),
+  fatPer100g: z.number().min(0).default(0),
+  tkpiCode: z.string().optional(),
+});
+
+router.post(
+  '/ingredients',
+  asyncHandler(async (req, res) => {
+    const body = ingSchema.parse(req.body);
+    const inserted = await query(
+      `INSERT INTO ingredients (name, category, default_unit, avg_price_idr, calories_per_100g, protein_per_100g, carbs_per_100g, fat_per_100g, tkpi_code)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *`,
+      [body.name, body.category, body.defaultUnit, body.avgPriceIdr, body.caloriesPer100g, body.proteinPer100g, body.carbsPer100g, body.fatPer100g, body.tkpiCode || null]
+    );
+    await logAdminAudit({
+      adminId: req.user!.sub,
+      adminName: req.user!.name,
+      action: 'CREATE_INGREDIENT',
+      entityType: 'INGREDIENT',
+      entityId: inserted.rows[0].id,
+      details: { name: body.name },
+    });
+    res.status(201).json({ ingredient: inserted.rows[0] });
+  })
+);
+
+router.patch(
+  '/ingredients/:id',
+  asyncHandler(async (req, res) => {
+    const body = ingSchema.partial().parse(req.body);
+    const updated = await query(
+      `UPDATE ingredients SET
+         name = COALESCE($1, name),
+         category = COALESCE($2, category),
+         default_unit = COALESCE($3, default_unit),
+         avg_price_idr = COALESCE($4, avg_price_idr),
+         calories_per_100g = COALESCE($5, calories_per_100g),
+         protein_per_100g = COALESCE($6, protein_per_100g)
+       WHERE id = $7 RETURNING *`,
+      [body.name ?? null, body.category ?? null, body.defaultUnit ?? null, body.avgPriceIdr ?? null, body.caloriesPer100g ?? null, body.proteinPer100g ?? null, req.params.id]
+    );
+    if (updated.rowCount === 0) throw new HttpError(404, 'Bahan tidak ditemukan.');
+    res.json({ ingredient: updated.rows[0] });
+  })
+);
+
+router.delete(
+  '/ingredients/:id',
+  asyncHandler(async (req, res) => {
+    await query('DELETE FROM ingredients WHERE id = $1', [req.params.id]);
+    res.json({ message: 'Bahan dihapus.' });
+  })
+);
+
+// A8 — Banners & Challenges
+router.get('/banners', asyncHandler(async (_req, res) => {
+  const bRes = await query('SELECT * FROM home_banners ORDER BY sort_order ASC, created_at DESC');
+  res.json({ banners: bRes.rows });
+}));
+
+router.post('/banners', asyncHandler(async (req, res) => {
+  const body = z.object({
+    title: z.string().min(2),
+    subtitle: z.string().default(''),
+    ctaLabel: z.string().default('Lihat'),
+    targetRoute: z.string().default('user/recipes'),
+    bgColorHex: z.string().default('#0A835D'),
+    isActive: z.boolean().default(true),
+  }).parse(req.body);
+  const inserted = await query(
+    `INSERT INTO home_banners (title, subtitle, cta_label, target_route, bg_color_hex, is_active)
+     VALUES ($1,$2,$3,$4,$5,$6) RETURNING *`,
+    [body.title, body.subtitle, body.ctaLabel, body.targetRoute, body.bgColorHex, body.isActive]
+  );
+  res.status(201).json({ banner: inserted.rows[0] });
+}));
+
+router.patch('/banners/:id', asyncHandler(async (req, res) => {
+  const isActive = z.boolean().optional().parse(req.body?.isActive);
+  const title = z.string().optional().parse(req.body?.title);
+  const updated = await query(
+    'UPDATE home_banners SET is_active = COALESCE($1, is_active), title = COALESCE($2, title) WHERE id = $3 RETURNING *',
+    [isActive ?? null, title ?? null, req.params.id]
+  );
+  if (updated.rowCount === 0) throw new HttpError(404, 'Banner tidak ditemukan.');
+  res.json({ banner: updated.rows[0] });
+}));
+
+router.delete('/banners/:id', asyncHandler(async (req, res) => {
+  await query('DELETE FROM home_banners WHERE id = $1', [req.params.id]);
+  res.json({ message: 'Banner dihapus.' });
+}));
+
+router.get('/challenges', asyncHandler(async (_req, res) => {
+  const cRes = await query('SELECT * FROM weekly_challenges ORDER BY created_at DESC');
+  res.json({ challenges: cRes.rows });
+}));
+
+router.post('/challenges', asyncHandler(async (req, res) => {
+  const body = z.object({
+    title: z.string().min(3),
+    description: z.string().default(''),
+    targetDays: z.number().int().min(1).max(30).default(7),
+    budgetCapIdr: z.number().int().min(10000).default(150000),
+    isActive: z.boolean().default(true),
+  }).parse(req.body);
+  const inserted = await query(
+    `INSERT INTO weekly_challenges (title, description, target_days, budget_cap_idr, is_active)
+     VALUES ($1,$2,$3,$4,$5) RETURNING *`,
+    [body.title, body.description, body.targetDays, body.budgetCapIdr, body.isActive]
+  );
+  res.status(201).json({ challenge: inserted.rows[0] });
+}));
+
+router.patch('/challenges/:id', asyncHandler(async (req, res) => {
+  const isActive = z.boolean().optional().parse(req.body?.isActive);
+  const updated = await query(
+    'UPDATE weekly_challenges SET is_active = COALESCE($1, is_active) WHERE id = $2 RETURNING *',
+    [isActive ?? null, req.params.id]
+  );
+  res.json({ challenge: updated.rows[0] });
+}));
+
+// A9 — Broadcasts & Tickets
+router.get('/notifications/broadcasts', asyncHandler(async (_req, res) => {
+  const bRes = await query('SELECT * FROM broadcast_notifications ORDER BY created_at DESC LIMIT 30');
+  res.json({ broadcasts: bRes.rows });
+}));
+
+router.post('/notifications/broadcast', asyncHandler(async (req, res) => {
+  const body = z.object({
+    targetRole: z.enum(['ALL', 'USER', 'CREATOR']).default('ALL'),
+    title: z.string().min(2).max(120),
+    body: z.string().min(4).max(500),
+  }).parse(req.body);
+
+  const usersRes =
+    body.targetRole === 'ALL'
+      ? await query("SELECT id FROM users WHERE role IN ('USER','CREATOR')")
+      : await query('SELECT id FROM users WHERE role = $1', [body.targetRole]);
+
+  for (const u of usersRes.rows) {
+    await query(
+      `INSERT INTO notifications (user_id, group_label, type, title, body, is_unread)
+       VALUES ($1,'Hari ini','system',$2,$3,true)`,
+      [u.id, body.title, body.body]
+    );
+  }
+
+  const bc = await query(
+    `INSERT INTO broadcast_notifications (sent_by, target_role, title, body, recipient_count)
+     VALUES ($1,$2,$3,$4,$5) RETURNING *`,
+    [req.user!.sub, body.targetRole, body.title, body.body, usersRes.rowCount || 0]
+  );
+  await logAdminAudit({
+    adminId: req.user!.sub,
+    adminName: req.user!.name,
+    action: 'SEND_BROADCAST',
+    entityType: 'BROADCAST',
+    entityId: bc.rows[0].id,
+    details: { title: body.title, targetRole: body.targetRole, recipients: usersRes.rowCount },
+  });
+  res.status(201).json({ broadcast: bc.rows[0], recipients: usersRes.rowCount });
+}));
+
+router.get('/tickets', asyncHandler(async (_req, res) => {
+  const tRes = await query(
+    `SELECT * FROM support_tickets ORDER BY CASE status WHEN 'OPEN' THEN 1 WHEN 'IN_PROGRESS' THEN 2 ELSE 3 END, created_at DESC`
+  );
+  res.json({ tickets: tRes.rows });
+}));
+
+router.patch('/tickets/:id', asyncHandler(async (req, res) => {
+  const body = z.object({
+    status: z.enum(['OPEN', 'IN_PROGRESS', 'RESOLVED']),
+    adminReply: z.string().max(1000).optional(),
+  }).parse(req.body);
+  const updated = await query(
+    `UPDATE support_tickets SET status = $1, admin_reply = COALESCE($2, admin_reply), updated_at = NOW()
+     WHERE id = $3 RETURNING *`,
+    [body.status, body.adminReply ?? null, req.params.id]
+  );
+  if (updated.rowCount === 0) throw new HttpError(404, 'Tiket tidak ditemukan.');
+  res.json({ ticket: updated.rows[0] });
+}));
+
+// A10 — Settings & Audit Logs
+router.get('/settings', asyncHandler(async (_req, res) => {
+  const sRes = await query('SELECT * FROM app_settings ORDER BY key ASC');
+  res.json({ settings: sRes.rows });
+}));
+
+router.put('/settings', asyncHandler(async (req, res) => {
+  const body = z.record(z.any()).parse(req.body);
+  for (const [key, val] of Object.entries(body)) {
+    await query(
+      `INSERT INTO app_settings (key, value_json, updated_at)
+       VALUES ($1,$2::jsonb,NOW())
+       ON CONFLICT (key) DO UPDATE SET value_json = EXCLUDED.value_json, updated_at = NOW()`,
+      [key, JSON.stringify(val)]
+    );
+  }
+  await logAdminAudit({
+    adminId: req.user!.sub,
+    adminName: req.user!.name,
+    action: 'UPDATE_SETTINGS',
+    entityType: 'SETTINGS',
+    details: body,
+  });
+  const sRes = await query('SELECT * FROM app_settings ORDER BY key ASC');
+  res.json({ settings: sRes.rows, message: 'Pengaturan aplikasi berhasil disimpan.' });
+}));
+
+router.get('/audit-logs', asyncHandler(async (req, res) => {
+  const q = String(req.query.q || '').trim().toLowerCase();
+  const aRes = q
+    ? await query(
+        'SELECT * FROM admin_audit_logs WHERE LOWER(action) LIKE $1 OR LOWER(admin_name) LIKE $1 OR LOWER(entity_type) LIKE $1 ORDER BY created_at DESC LIMIT 100',
+        [`%${q}%`]
+      )
+    : await query('SELECT * FROM admin_audit_logs ORDER BY created_at DESC LIMIT 100');
+  res.json({ logs: aRes.rows });
+}));
+
+export default router;
