@@ -277,7 +277,7 @@ fun RecipesHubScreen(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .navigationBarsPadding()
-                .padding(end = PangoraSpace.Lg, bottom = 96.dp)
+                .padding(end = PangoraSpace.Lg, bottom = 90.dp)
         )
     }
 }

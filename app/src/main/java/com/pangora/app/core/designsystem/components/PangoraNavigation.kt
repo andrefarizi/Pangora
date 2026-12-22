@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -23,11 +24,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.pangora.app.core.designsystem.theme.Neutral0
 import com.pangora.app.core.designsystem.theme.Neutral200
+import com.pangora.app.core.designsystem.theme.Neutral50
 import com.pangora.app.core.designsystem.theme.Neutral500
 import com.pangora.app.core.designsystem.theme.Neutral900
 import com.pangora.app.core.designsystem.theme.PangoraRadius
@@ -46,6 +49,18 @@ enum class PangoraTab(
     Profil("Profil", PangoraIcons.UserRound)
 }
 
+/** Figma "Bottom Nav Scrim": fades scrolling content out behind the floating navbar. */
+private val BottomNavScrim = Brush.verticalGradient(
+    0f to Neutral50.copy(alpha = 0f),
+    0.32f to Neutral50.copy(alpha = 0.92f),
+    0.55f to Neutral50,
+    1f to Neutral50
+)
+
+/**
+ * Floating pill navbar (Figma "Navbar"): 68 dp high, 22 dp side margins and 6 dp above the
+ * system navigation area, for both gesture and 3-button navigation.
+ */
 @Composable
 fun PangoraBottomBar(
     activeTab: PangoraTab,
@@ -55,8 +70,9 @@ fun PangoraBottomBar(
     Box(
         modifier = modifier
             .fillMaxWidth()
+            .background(BottomNavScrim)
             .navigationBarsPadding()
-            .padding(horizontal = PangoraSpace.Lg, vertical = PangoraSpace.Sm),
+            .padding(start = 22.dp, end = 22.dp, top = 14.dp, bottom = 6.dp),
         contentAlignment = Alignment.Center
     ) {
         Surface(
@@ -74,42 +90,50 @@ fun PangoraBottomBar(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 10.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly,
+                    .heightIn(min = 68.dp)
+                    .padding(horizontal = 18.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 PangoraTab.entries.forEach { tab ->
                     val selected = tab == activeTab
                     if (selected) {
+                        // Same 64 dp slot as the other tabs, so nothing shifts between pages
                         Box(
-                            modifier = Modifier
-                                .size(48.dp)
-                                .clip(CircleShape)
-                                .background(Primary600)
-                                .clickable { onTabSelected(tab) },
+                            modifier = Modifier.width(64.dp),
                             contentAlignment = Alignment.Center
                         ) {
-                            PangoraIcon(
-                                iconRes = tab.icon,
-                                contentDescription = tab.label,
-                                tint = Neutral0,
-                                modifier = Modifier.size(22.dp)
-                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .clip(CircleShape)
+                                    .background(Primary600)
+                                    .clickable { onTabSelected(tab) },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                PangoraIcon(
+                                    iconRes = tab.icon,
+                                    contentDescription = tab.label,
+                                    tint = Neutral0,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
                         }
                     } else {
                         Column(
                             modifier = Modifier
+                                .width(64.dp)
+                                .heightIn(min = 52.dp)
                                 .clip(PangoraRadius.ShapeLg)
-                                .clickable { onTabSelected(tab) }
-                                .padding(horizontal = 12.dp, vertical = 4.dp),
+                                .clickable { onTabSelected(tab) },
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                            verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically)
                         ) {
                             PangoraIcon(
                                 iconRes = tab.icon,
                                 contentDescription = tab.label,
                                 tint = Neutral500,
-                                modifier = Modifier.size(21.dp)
+                                modifier = Modifier.size(22.dp)
                             )
                             Text(
                                 text = tab.label,
