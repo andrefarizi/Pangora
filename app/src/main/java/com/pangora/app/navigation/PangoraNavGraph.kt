@@ -14,6 +14,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
@@ -101,7 +104,11 @@ fun PangoraApp() {
     val state = rememberPangoraAppState()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
-    val isDarkBarScreen = currentRoute == PangoraRoutes.SPLASH || currentRoute == PangoraRoutes.SCAN_CAMERA
+    var splashIsLight by remember { mutableStateOf(false) }
+    LaunchedEffect(currentRoute) {
+        if (currentRoute == PangoraRoutes.SPLASH) splashIsLight = false
+    }
+    val isDarkBarScreen = (currentRoute == PangoraRoutes.SPLASH && !splashIsLight) || currentRoute == PangoraRoutes.SCAN_CAMERA
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {
@@ -140,7 +147,8 @@ fun PangoraApp() {
                         navController.navigate(PangoraRoutes.WELCOME) {
                             popUpTo(PangoraRoutes.SPLASH) { inclusive = true }
                         }
-                    }
+                    },
+                    onLightBackgroundChange = { splashIsLight = it }
                 )
             }
             composable(PangoraRoutes.WELCOME) {

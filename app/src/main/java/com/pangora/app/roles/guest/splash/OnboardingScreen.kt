@@ -14,13 +14,16 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -33,7 +36,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -44,12 +49,11 @@ import com.pangora.app.R
 import com.pangora.app.core.designsystem.components.PangoraCircleIconButton
 import com.pangora.app.core.designsystem.components.PangoraIcon
 import com.pangora.app.core.designsystem.components.PangoraIcons
-import com.pangora.app.core.designsystem.components.PangoraPageDots
 import com.pangora.app.core.designsystem.components.PangoraPrimaryButton
 import com.pangora.app.core.designsystem.components.PangoraTextButton
-import com.pangora.app.core.designsystem.theme.Accent500
 import com.pangora.app.core.designsystem.theme.Neutral0
 import com.pangora.app.core.designsystem.theme.Neutral100
+import com.pangora.app.core.designsystem.theme.Neutral200
 import com.pangora.app.core.designsystem.theme.Neutral300
 import com.pangora.app.core.designsystem.theme.Neutral50
 import com.pangora.app.core.designsystem.theme.Neutral500
@@ -58,6 +62,7 @@ import com.pangora.app.core.designsystem.theme.PangoraRadius
 import com.pangora.app.core.designsystem.theme.PangoraSpace
 import com.pangora.app.core.designsystem.theme.Primary100
 import com.pangora.app.core.designsystem.theme.Primary50
+import com.pangora.app.core.designsystem.theme.Primary500
 import com.pangora.app.core.designsystem.theme.Primary600
 import com.pangora.app.core.designsystem.theme.Primary700
 import com.pangora.app.core.designsystem.theme.ShadowColorSmall
@@ -89,32 +94,32 @@ fun OnboardingScreen(
 ) {
     val pages = listOf(
         OnboardingPageData(
-            title = "Budget aman,\nmakan teratur",
+            title = "Budget aman, makan teratur",
             description = "Isi budget harianmu sekali saja. Pangora membaginya untuk sarapan, makan siang, dan makan malam.",
             steps = listOf(
-                FlowStep(PangoraIcons.Wallet, "Atur budget"),
-                FlowStep(PangoraIcons.Utensils, "Pilih menu"),
-                FlowStep(PangoraIcons.Bell, "Dipantau")
+                FlowStep(PangoraIcons.Wallet, "1. Isi budget\nharian"),
+                FlowStep(PangoraIcons.Utensils, "2. Dibagi per\nwaktu makan"),
+                FlowStep(PangoraIcons.Bell, "3. Diingatkan\nsaat hampir\nhabis")
             ),
             hero = { BudgetHero() }
         ),
         OnboardingPageData(
-            title = "Masak dari bahan\ndi rumah",
+            title = "Masak dari bahan di rumah",
             description = "Foto bahan yang kamu punya. Pangora mengenali bahannya, lalu mencarikan resep yang bisa langsung dimasak.",
             steps = listOf(
-                FlowStep(PangoraIcons.Camera, "Foto bahan"),
-                FlowStep(PangoraIcons.CircleCheck, "Cek bahan"),
-                FlowStep(PangoraIcons.ChefHat, "Masak")
+                FlowStep(PangoraIcons.Camera, "1. Foto bahan di\ndapur"),
+                FlowStep(PangoraIcons.CircleCheck, "2. Cek bahan\nyang terbaca"),
+                FlowStep(PangoraIcons.ChefHat, "3. Pilih resep\nlalu masak")
             ),
             hero = { ScanHero() }
         ),
         OnboardingPageData(
-            title = "Rencana makan\nseminggu beres",
-            description = "Susun menu otomatis sesuai budget dan selera, lengkap dengan daftar belanja mingguan.",
+            title = "Rencana makan seminggu",
+            description = "Susun menu untuk 7 hari, lalu dapatkan daftar belanja yang pas dengan budget.",
             steps = listOf(
-                FlowStep(PangoraIcons.CalendarDays, "Susun 7 hari"),
-                FlowStep(PangoraIcons.ShoppingBasket, "Daftar belanja"),
-                FlowStep(PangoraIcons.PiggyBank, "Lebih hemat")
+                FlowStep(PangoraIcons.CalendarDays, "1. Susun menu\nseminggu"),
+                FlowStep(PangoraIcons.ShoppingBasket, "2. Dapat daftar\nbelanja"),
+                FlowStep(PangoraIcons.PiggyBank, "3. Belanja sekali,\nlebih hemat")
             ),
             hero = { MealPlanHero() }
         )
@@ -174,26 +179,49 @@ fun OnboardingScreen(
                     .verticalScroll(rememberScrollState()),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Spacer(Modifier.height(PangoraSpace.Sm))
+                Spacer(Modifier.height(PangoraSpace.Xs))
                 page.hero()
                 Spacer(Modifier.height(PangoraSpace.Lg))
 
-                PangoraPageDots(total = pages.size, current = pagerState.currentPage)
+                // Exact Figma page dots: 22x7 green pill + 7dp grey circles
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    repeat(pages.size) { dotIdx ->
+                        val active = dotIdx == pagerState.currentPage
+                        Box(
+                            modifier = Modifier
+                                .height(7.dp)
+                                .width(if (active) 22.dp else 7.dp)
+                                .clip(PangoraRadius.ShapePill)
+                                .background(if (active) Primary500 else Neutral200)
+                        )
+                    }
+                }
+
                 Spacer(Modifier.height(PangoraSpace.Md))
 
                 Text(
                     text = page.title,
-                    style = MaterialTheme.typography.headlineMedium,
+                    style = MaterialTheme.typography.headlineMedium.copy(
+                        fontSize = 24.sp,
+                        lineHeight = 31.sp,
+                        fontWeight = FontWeight.Bold
+                    ),
                     color = Neutral900,
                     textAlign = TextAlign.Center
                 )
                 Spacer(Modifier.height(PangoraSpace.Xs))
                 Text(
                     text = page.description,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontSize = 14.sp,
+                        lineHeight = 21.sp
+                    ),
                     color = Neutral500,
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(horizontal = PangoraSpace.Xs)
+                    modifier = Modifier.padding(horizontal = PangoraSpace.Xxs)
                 )
                 Spacer(Modifier.height(PangoraSpace.Lg))
 
@@ -238,9 +266,9 @@ private fun FloatingMiniChip(
 ) {
     Surface(
         modifier = modifier
-            .size(48.dp)
-            .shadow(6.dp, PangoraRadius.ShapeLg, ambientColor = ShadowColorSmall),
-        shape = PangoraRadius.ShapeLg,
+            .size(54.dp)
+            .shadow(8.dp, RoundedCornerShape(16.dp), ambientColor = ShadowColorSmall),
+        shape = RoundedCornerShape(16.dp),
         color = Neutral0
     ) {
         Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(6.dp)) {
@@ -254,26 +282,27 @@ private fun FloatingMiniChip(
     }
 }
 
+/** Figma 1.6 Kenalan · Budget */
 @Composable
 private fun BudgetHero() {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(276.dp),
+            .height(294.dp),
         contentAlignment = Alignment.TopCenter
     ) {
         Box(
             modifier = Modifier
-                .padding(top = 8.dp)
-                .size(214.dp)
+                .padding(top = 12.dp)
+                .size(240.dp)
                 .clip(CircleShape)
-                .background(Primary100.copy(alpha = 0.65f)),
+                .background(Primary100.copy(alpha = 0.72f)),
             contentAlignment = Alignment.Center
         ) {
             Image(
                 painter = painterResource(id = R.drawable.img_onboarding_budget),
                 contentDescription = "Ilustrasi budget makan",
-                modifier = Modifier.size(172.dp),
+                modifier = Modifier.size(210.dp),
                 contentScale = ContentScale.Fit
             )
         }
@@ -282,94 +311,142 @@ private fun BudgetHero() {
             contentDescription = "Koin",
             modifier = Modifier
                 .align(Alignment.TopStart)
-                .padding(start = 26.dp, top = 18.dp)
+                .padding(start = 18.dp, top = 40.dp)
         )
         FloatingMiniChip(
             imageRes = R.drawable.img_float_target,
             contentDescription = "Target",
             modifier = Modifier
                 .align(Alignment.TopEnd)
-                .padding(end = 22.dp, top = 46.dp)
+                .padding(end = 10.dp, top = 30.dp)
         )
+        // Bottom-right aligned white card matching Figma 1.6
         Surface(
             modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth(0.92f)
-                .shadow(8.dp, PangoraRadius.ShapeLg, ambientColor = ShadowColorSmall),
-            shape = PangoraRadius.ShapeLg,
+                .align(Alignment.BottomEnd)
+                .padding(end = 8.dp, bottom = 12.dp)
+                .width(226.dp)
+                .shadow(10.dp, RoundedCornerShape(16.dp), ambientColor = ShadowColorSmall),
+            shape = RoundedCornerShape(16.dp),
             color = Neutral0
         ) {
-            Column(modifier = Modifier.padding(horizontal = PangoraSpace.Md, vertical = 12.dp)) {
+            Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Sisa hari ini", style = MaterialTheme.typography.bodySmall, color = Neutral500)
                     Text(
-                        "Rp17.000",
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
-                        color = Primary700
+                        text = "Sisa hari ini",
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                        color = Neutral500
+                    )
+                    Text(
+                        text = "Rp17.000",
+                        style = MaterialTheme.typography.titleSmall.copy(
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold
+                        ),
+                        color = Primary600
                     )
                 }
                 Spacer(Modifier.height(8.dp))
                 LinearProgressIndicator(
-                    progress = { 0.32f },
+                    progress = { 0.48f },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(8.dp)
+                        .height(7.dp)
                         .clip(PangoraRadius.ShapePill),
-                    color = Accent500,
-                    trackColor = Neutral100,
+                    color = Primary500,
+                    trackColor = Neutral200,
                     strokeCap = StrokeCap.Round,
                     gapSize = 0.dp,
                     drawStopIndicator = {}
                 )
+                Spacer(Modifier.height(9.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = "Pagi 8rb",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.SemiBold
+                        ),
+                        color = Neutral900
+                    )
+                    Text(
+                        text = "Siang 15rb",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.SemiBold
+                        ),
+                        color = Neutral900
+                    )
+                    Text(
+                        text = "Malam 2rb",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.SemiBold
+                        ),
+                        color = Neutral900
+                    )
+                }
             }
         }
     }
 }
 
+/** Figma 1.7 Kenalan · Scan Bahan */
 @Composable
 private fun ScanHero() {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(276.dp),
-        contentAlignment = Alignment.Center
+            .height(294.dp),
+        contentAlignment = Alignment.TopCenter
     ) {
         Box(
             modifier = Modifier
-                .size(226.dp)
+                .padding(top = 12.dp)
+                .size(240.dp)
                 .clip(CircleShape)
-                .background(Primary100.copy(alpha = 0.65f)),
+                .background(Primary100.copy(alpha = 0.72f)),
             contentAlignment = Alignment.Center
         ) {
             Image(
                 painter = painterResource(id = R.drawable.img_onboarding_kangkung),
                 contentDescription = "Ilustrasi scan bahan",
-                modifier = Modifier.size(172.dp),
+                modifier = Modifier.size(215.dp),
                 contentScale = ContentScale.Fit
             )
-            // Green corner scan brackets
-            Canvas(modifier = Modifier.size(176.dp)) {
-                val stroke = 3.5.dp.toPx()
-                val len = 24.dp.toPx()
+            // Rounded green corner scan brackets matching Figma 1.7
+            Canvas(modifier = Modifier.size(186.dp)) {
+                val stroke = 4.dp.toPx()
+                val arcR = 14.dp.toPx()
+                val arm = 22.dp.toPx()
                 val w = size.width
                 val h = size.height
-                val c = Primary600
+                val c = Primary500
+                val style = Stroke(width = stroke, cap = StrokeCap.Round)
+
                 // Top-left
-                drawLine(c, Offset(0f, len), Offset(0f, 0f), strokeWidth = stroke, cap = StrokeCap.Round)
-                drawLine(c, Offset(0f, 0f), Offset(len, 0f), strokeWidth = stroke, cap = StrokeCap.Round)
+                drawArc(c, 180f, 90f, false, Offset(0f, 0f), Size(arcR * 2, arcR * 2), style = style)
+                drawLine(c, Offset(arcR, 0f), Offset(arcR + arm, 0f), strokeWidth = stroke, cap = StrokeCap.Round)
+                drawLine(c, Offset(0f, arcR), Offset(0f, arcR + arm), strokeWidth = stroke, cap = StrokeCap.Round)
                 // Top-right
-                drawLine(c, Offset(w - len, 0f), Offset(w, 0f), strokeWidth = stroke, cap = StrokeCap.Round)
-                drawLine(c, Offset(w, 0f), Offset(w, len), strokeWidth = stroke, cap = StrokeCap.Round)
+                drawArc(c, 270f, 90f, false, Offset(w - arcR * 2, 0f), Size(arcR * 2, arcR * 2), style = style)
+                drawLine(c, Offset(w - arcR - arm, 0f), Offset(w - arcR, 0f), strokeWidth = stroke, cap = StrokeCap.Round)
+                drawLine(c, Offset(w, arcR), Offset(w, arcR + arm), strokeWidth = stroke, cap = StrokeCap.Round)
                 // Bottom-left
-                drawLine(c, Offset(0f, h - len), Offset(0f, h), strokeWidth = stroke, cap = StrokeCap.Round)
-                drawLine(c, Offset(0f, h), Offset(len, h), strokeWidth = stroke, cap = StrokeCap.Round)
+                drawArc(c, 90f, 90f, false, Offset(0f, h - arcR * 2), Size(arcR * 2, arcR * 2), style = style)
+                drawLine(c, Offset(0f, h - arcR - arm), Offset(0f, h - arcR), strokeWidth = stroke, cap = StrokeCap.Round)
+                drawLine(c, Offset(arcR, h), Offset(arcR + arm, h), strokeWidth = stroke, cap = StrokeCap.Round)
                 // Bottom-right
-                drawLine(c, Offset(w - len, h), Offset(w, h), strokeWidth = stroke, cap = StrokeCap.Round)
-                drawLine(c, Offset(w, h - len), Offset(w, h), strokeWidth = stroke, cap = StrokeCap.Round)
+                drawArc(c, 0f, 90f, false, Offset(w - arcR * 2, h - arcR * 2), Size(arcR * 2, arcR * 2), style = style)
+                drawLine(c, Offset(w - arcR - arm, h), Offset(w - arcR, h), strokeWidth = stroke, cap = StrokeCap.Round)
+                drawLine(c, Offset(w, h - arcR - arm), Offset(w, h - arcR), strokeWidth = stroke, cap = StrokeCap.Round)
             }
         }
         FloatingMiniChip(
@@ -377,44 +454,46 @@ private fun ScanHero() {
             contentDescription = "Telur",
             modifier = Modifier
                 .align(Alignment.TopStart)
-                .padding(start = 24.dp, top = 26.dp)
+                .padding(start = 18.dp, top = 40.dp)
         )
         FloatingMiniChip(
             imageRes = R.drawable.img_float_tempe,
             contentDescription = "Tempe",
             modifier = Modifier
-                .align(Alignment.BottomStart)
-                .padding(start = 30.dp, bottom = 26.dp)
+                .align(Alignment.TopEnd)
+                .padding(end = 10.dp, top = 30.dp)
         )
+        // 3 bottom-right stacked white pills with outlined green CircleCheck
         Column(
             modifier = Modifier
-                .align(Alignment.CenterEnd)
-                .padding(end = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+                .align(Alignment.BottomEnd)
+                .padding(end = 26.dp, bottom = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalAlignment = Alignment.Start
         ) {
             listOf("Bayam", "Tempe", "Telur").forEach { item ->
                 Surface(
                     shape = PangoraRadius.ShapePill,
                     color = Neutral0,
-                    shadowElevation = 4.dp
+                    shadowElevation = 6.dp
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(18.dp)
-                                .clip(CircleShape)
-                                .background(Primary600),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            PangoraIcon(PangoraIcons.Check, contentDescription = null, tint = Neutral0, size = 11.dp)
-                        }
+                        PangoraIcon(
+                            icon = PangoraIcons.CircleCheck,
+                            contentDescription = null,
+                            tint = Primary600,
+                            size = 16.dp
+                        )
                         Text(
                             text = item,
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold
+                            ),
                             color = Neutral900
                         )
                     }
@@ -424,26 +503,29 @@ private fun ScanHero() {
     }
 }
 
+/** Figma 1.8 Kenalan · Rencana Makan */
 @Composable
 private fun MealPlanHero() {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(276.dp),
+            .height(294.dp),
         contentAlignment = Alignment.TopCenter
     ) {
         Box(
             modifier = Modifier
-                .padding(top = 8.dp)
-                .size(214.dp)
+                .padding(top = 12.dp)
+                .size(240.dp)
                 .clip(CircleShape)
-                .background(Primary100.copy(alpha = 0.65f)),
+                .background(Primary100.copy(alpha = 0.72f)),
             contentAlignment = Alignment.Center
         ) {
             Image(
                 painter = painterResource(id = R.drawable.img_onboarding_calendar),
                 contentDescription = "Ilustrasi rencana makan",
-                modifier = Modifier.size(172.dp),
+                modifier = Modifier
+                    .size(215.dp)
+                    .offset(y = (-8).dp),
                 contentScale = ContentScale.Fit
             )
         }
@@ -452,54 +534,94 @@ private fun MealPlanHero() {
             contentDescription = "Pagi",
             modifier = Modifier
                 .align(Alignment.TopStart)
-                .padding(start = 24.dp, top = 20.dp)
+                .padding(start = 18.dp, top = 40.dp)
         )
         FloatingMiniChip(
             imageRes = R.drawable.img_float_malam,
             contentDescription = "Malam",
             modifier = Modifier
                 .align(Alignment.TopEnd)
-                .padding(end = 22.dp, top = 46.dp)
+                .padding(end = 10.dp, top = 30.dp)
         )
+        // Centered bottom white card matching Figma 1.8
         Surface(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .fillMaxWidth(0.92f)
-                .shadow(8.dp, PangoraRadius.ShapeLg, ambientColor = ShadowColorSmall),
-            shape = PangoraRadius.ShapeLg,
+                .padding(bottom = 12.dp)
+                .width(258.dp)
+                .shadow(10.dp, RoundedCornerShape(16.dp), ambientColor = ShadowColorSmall),
+            shape = RoundedCornerShape(16.dp),
             color = Neutral0
         ) {
-            Column(modifier = Modifier.padding(horizontal = PangoraSpace.Md, vertical = 12.dp)) {
+            Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     listOf("S", "S", "R", "K", "J", "S", "M").forEachIndexed { idx, d ->
-                        Box(
+                        val isActive = idx == 0
+                        val hasPlan = idx in 1..3
+                        Column(
                             modifier = Modifier
-                                .size(28.dp)
-                                .clip(PangoraRadius.ShapeMd)
-                                .background(if (idx == 4) Primary600 else Primary50),
-                            contentAlignment = Alignment.Center
+                                .width(28.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(if (isActive) Primary500 else Neutral100)
+                                .padding(vertical = 6.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             Text(
                                 text = d,
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                color = if (idx == 4) Neutral0 else Primary700
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                color = if (isActive) Neutral0 else Neutral900
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(5.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        when {
+                                            isActive -> Neutral0
+                                            hasPlan -> Primary500
+                                            else -> Neutral300
+                                        }
+                                    )
                             )
                         }
                     }
                 }
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(10.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Belanja seminggu", style = MaterialTheme.typography.bodySmall, color = Neutral500)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        PangoraIcon(
+                            icon = PangoraIcons.ShoppingBasket,
+                            contentDescription = null,
+                            tint = Primary600,
+                            size = 14.dp
+                        )
+                        Text(
+                            text = "Belanja seminggu",
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                            color = Neutral500
+                        )
+                    }
                     Text(
-                        "Rp142.000",
-                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                        color = Primary700
+                        text = "Rp142.000",
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold
+                        ),
+                        color = Primary600
                     )
                 }
             }
@@ -512,49 +634,60 @@ private fun FlowStepsCard(steps: List<FlowStep>) {
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .shadow(4.dp, PangoraRadius.ShapeXl, ambientColor = ShadowColorSmall),
+            .shadow(6.dp, PangoraRadius.ShapeXl, ambientColor = ShadowColorSmall),
         shape = PangoraRadius.ShapeXl,
         color = Neutral0
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = PangoraSpace.Md, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
+                .padding(horizontal = 12.dp, vertical = 16.dp),
+            verticalAlignment = Alignment.Top,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             steps.forEachIndexed { idx, step ->
                 Column(
                     modifier = Modifier.weight(1f),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(40.dp)
+                            .size(44.dp)
                             .clip(CircleShape)
                             .background(Primary50),
                         contentAlignment = Alignment.Center
                     ) {
-                        PangoraIcon(step.icon, contentDescription = null, tint = Primary600, size = 20.dp)
+                        PangoraIcon(
+                            icon = step.icon,
+                            contentDescription = null,
+                            tint = Primary600,
+                            size = 22.dp
+                        )
                     }
                     Text(
                         text = step.label,
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 11.sp
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 11.sp,
+                            lineHeight = 14.sp
                         ),
                         color = Neutral900,
                         textAlign = TextAlign.Center
                     )
                 }
                 if (idx < steps.lastIndex) {
-                    PangoraIcon(
-                        icon = PangoraIcons.ChevronRight,
-                        contentDescription = null,
-                        tint = Neutral300,
-                        size = 16.dp
-                    )
+                    Box(
+                        modifier = Modifier.height(44.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        PangoraIcon(
+                            icon = PangoraIcons.ChevronRight,
+                            contentDescription = null,
+                            tint = Neutral300,
+                            size = 16.dp
+                        )
+                    }
                 }
             }
         }
