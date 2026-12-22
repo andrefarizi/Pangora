@@ -1,7 +1,12 @@
 package com.pangora.app.navigation
 
 import android.app.Activity
+import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.EaseOut
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -22,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -108,6 +114,15 @@ fun PangoraApp() {
     LaunchedEffect(currentRoute) {
         if (currentRoute == PangoraRoutes.SPLASH) splashIsLight = false
     }
+    // Figma: the splash dissolves in 400 ms on its own, or in 300 ms when tapped to skip
+    var splashDissolveMillis by remember { mutableStateOf(400) }
+    val dissolveFromSplash: AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition? = {
+        if (initialState.destination.route == PangoraRoutes.SPLASH) {
+            fadeIn(tween(splashDissolveMillis, easing = EaseOut))
+        } else {
+            null
+        }
+    }
     val isDarkBarScreen = (currentRoute == PangoraRoutes.SPLASH && !splashIsLight) || currentRoute == PangoraRoutes.SCAN_CAMERA
     val view = LocalView.current
     if (!view.isInEditMode) {
@@ -117,6 +132,11 @@ fun PangoraApp() {
             controller.isAppearanceLightStatusBars = !isDarkBarScreen
             controller.isAppearanceLightNavigationBars = !isDarkBarScreen
         }
+    }
+
+    // Auto-hydrate backend data on startup (public menus/warungs + authenticated profile if token present)
+    LaunchedEffect(Unit) {
+        state.hydrateFromBackend()
     }
 
     // Auto-dismiss toast
@@ -141,17 +161,27 @@ fun PangoraApp() {
             startDestination = PangoraRoutes.SPLASH
         ) {
             // === ROLE: GUEST (Sections 01-03) ===
-            composable(PangoraRoutes.SPLASH) {
+            composable(
+                route = PangoraRoutes.SPLASH,
+                exitTransition = { ExitTransition.KeepUntilTransitionsFinished }
+            ) {
                 SplashScreen(
-                    onFinished = {
-                        navController.navigate(PangoraRoutes.WELCOME) {
-                            popUpTo(PangoraRoutes.SPLASH) { inclusive = true }
+                    onFinished = { skipped ->
+                        splashDissolveMillis = if (skipped) 300 else 400
+                        if (state.hasValidSession()) {
+                            navController.navigate(PangoraRoutes.HOME) {
+                                popUpTo(PangoraRoutes.SPLASH) { inclusive = true }
+                            }
+                        } else {
+                            navController.navigate(PangoraRoutes.WELCOME) {
+                                popUpTo(PangoraRoutes.SPLASH) { inclusive = true }
+                            }
                         }
                     },
                     onLightBackgroundChange = { splashIsLight = it }
                 )
             }
-            composable(PangoraRoutes.WELCOME) {
+            composable(PangoraRoutes.WELCOME, enterTransition = dissolveFromSplash) {
                 WelcomeScreen(
                     onStartClick = { navController.navigate(PangoraRoutes.ONBOARDING) },
                     onLoginClick = { navController.navigate(PangoraRoutes.LOGIN) }
@@ -171,7 +201,12 @@ fun PangoraApp() {
                         state.profile = state.profile.copy(name = name, email = email)
                         navController.navigate(PangoraRoutes.VERIFY_OTP)
                     },
-                    onLoginClick = { navController.navigate(PangoraRoutes.LOGIN) }
+                    onLoginClick = { navController.navigate(PangoraRoutes.LOGIN) },
+                    onRegisterSubmit = { name, email, password ->
+                        state.performRegister(name, email, password) {
+                            navController.navigate(PangoraRoutes.VERIFY_OTP)
+                        }
+                    }
                 )
             }
             composable(PangoraRoutes.VERIFY_OTP) {
@@ -179,7 +214,12 @@ fun PangoraApp() {
                     email = state.profile.email,
                     onBackClick = { navController.popBackStack() },
                     onVerified = { navController.navigate(PangoraRoutes.SETUP_PROFILE) },
-                    onResendClick = { state.showToast("Kode verifikasi baru telah dikirim") }
+                    onResendClick = { state.performResendOtp() },
+                    onVerifyCode = { code ->
+                        state.performVerifyOtp(code) {
+                            navController.navigate(PangoraRoutes.SETUP_PROFILE)
+                        }
+                    }
                 )
             }
             composable(PangoraRoutes.LOGIN) {
@@ -191,7 +231,14 @@ fun PangoraApp() {
                         }
                     },
                     onForgotPasswordClick = { navController.navigate(PangoraRoutes.FORGOT_PASSWORD) },
-                    onRegisterClick = { navController.navigate(PangoraRoutes.REGISTER) }
+                    onRegisterClick = { navController.navigate(PangoraRoutes.REGISTER) },
+                    onLoginSubmit = { email, password ->
+                        state.performLogin(email, password) {
+                            navController.navigate(PangoraRoutes.HOME) {
+                                popUpTo(PangoraRoutes.WELCOME) { inclusive = true }
+                            }
+                        }
+                    }
                 )
             }
             composable(PangoraRoutes.FORGOT_PASSWORD) {
@@ -268,12 +315,14 @@ fun PangoraApp() {
                     onEditLocation = { navController.navigate(PangoraRoutes.SETUP_LOCATION) },
                     onEditReminder = { navController.navigate(PangoraRoutes.SETUP_REMINDER) },
                     onFinishClick = {
+                        state.saveOnboardingToBackend()
                         state.tourStep = 0
                         navController.navigate(PangoraRoutes.HOME) {
                             popUpTo(PangoraRoutes.WELCOME) { inclusive = true }
                         }
                     },
                     onSkipTour = {
+                        state.saveOnboardingToBackend()
                         state.tourStep = null
                         navController.navigate(PangoraRoutes.HOME) {
                             popUpTo(PangoraRoutes.WELCOME) { inclusive = true }
@@ -283,7 +332,7 @@ fun PangoraApp() {
             }
 
             // === ROLE: USER — Top-level Tabs ===
-            composable(PangoraRoutes.HOME) {
+            composable(PangoraRoutes.HOME, enterTransition = dissolveFromSplash) {
                 HomeScreen(
                     profile = state.profile,
                     dailyBudget = state.budgetSettings.dailyBudget,
@@ -355,7 +404,7 @@ fun PangoraApp() {
                     profile = state.profile,
                     budget = state.budgetSettings,
                     remindersEnabled = state.remindersMasterEnabled,
-                    onToggleReminders = { state.remindersMasterEnabled = it },
+                    onToggleReminders = { state.toggleMasterReminders(it) },
                     onEditProfileClick = { navController.navigate(PangoraRoutes.EDIT_PROFILE) },
                     onCreatorDashboardClick = { navController.navigate(PangoraRoutes.CREATOR_DASHBOARD) },
                     onBecomeCreatorClick = { navController.navigate(PangoraRoutes.BECOME_CREATOR) },
@@ -366,6 +415,7 @@ fun PangoraApp() {
                     onRemindersClick = { navController.navigate(PangoraRoutes.MEAL_REMINDERS) },
                     onHelpClick = { navController.navigate(PangoraRoutes.HELP_CENTER) },
                     onLogoutConfirmed = {
+                        state.performLogout()
                         navController.navigate(PangoraRoutes.LOGIN) {
                             popUpTo(PangoraRoutes.HOME) { inclusive = true }
                         }
@@ -465,7 +515,8 @@ fun PangoraApp() {
                 WriteReviewScreen(
                     menuTitle = menu.title,
                     onBackClick = { navController.popBackStack() },
-                    onSubmitReview = { _, _ ->
+                    onSubmitReview = { rating, comment ->
+                        state.submitMenuReview(menu.id, rating, comment)
                         state.showToast("Terima kasih! Ulasanmu berhasil dikirim")
                         navController.popBackStack()
                     }
@@ -503,7 +554,13 @@ fun PangoraApp() {
                     originAddress = state.profile.addressLabel,
                     warung = w,
                     onBackClick = { navController.popBackStack() },
-                    onStartNavigation = { msg -> state.showToast(msg) }
+                    onStartNavigation = { msg ->
+                        if (msg.contains("Google Maps", ignoreCase = true)) {
+                            state.openWarungInMaps(w)
+                        } else {
+                            state.showToast(msg)
+                        }
+                    }
                 )
             }
 
@@ -533,7 +590,7 @@ fun PangoraApp() {
                     settings = state.budgetSettings,
                     onBackClick = { navController.popBackStack() },
                     onSave = {
-                        state.budgetSettings = it
+                        state.saveBudgetConfig(it)
                         state.showToast("Pengaturan budget diperbarui")
                         navController.popBackStack()
                     }
@@ -600,7 +657,10 @@ fun PangoraApp() {
                     onCloseClick = { navController.popBackStack() },
                     onReviewIngredientsClick = { navController.navigate(PangoraRoutes.REVIEW_INGREDIENTS) },
                     onFindRecipesClick = { navController.navigate(PangoraRoutes.MATCHED_RECIPES) },
-                    onAddManualClick = { navController.navigate(PangoraRoutes.REVIEW_INGREDIENTS) }
+                    onAddManualClick = { navController.navigate(PangoraRoutes.REVIEW_INGREDIENTS) },
+                    onPhotoCaptured = { bytes, onDone ->
+                        state.uploadScanPhoto(bytes) { onDone() }
+                    }
                 )
             }
             composable(PangoraRoutes.REVIEW_INGREDIENTS) {
@@ -691,7 +751,7 @@ fun PangoraApp() {
                 CommentsScreen(
                     recipeTitle = r.title,
                     comments = state.comments,
-                    onAddComment = { state.addComment(it) },
+                    onAddComment = { state.addComment(it, r.id) },
                     onToggleLike = { state.toggleCommentLike(it) },
                     onBackClick = { navController.popBackStack() }
                 )
@@ -705,6 +765,7 @@ fun PangoraApp() {
                     recipe = r,
                     onBackClick = { navController.popBackStack() },
                     onSubmit = {
+                        state.submitRecook(r.id)
                         state.showToast("Recook berhasil dikirim! Terima kasih")
                         navController.popBackStack()
                     }
@@ -739,8 +800,10 @@ fun PangoraApp() {
                 AutoMealPlanWizardScreen(
                     onBackClick = { navController.popBackStack() },
                     onApplyPlan = {
-                        state.showToast("Rencana makan 7 hari berhasil diterapkan")
-                        navController.popBackStack()
+                        state.generateAutoMealPlan(7) {
+                            state.showToast("Rencana makan 7 hari berhasil diterapkan")
+                            navController.popBackStack()
+                        }
                     }
                 )
             }
@@ -750,8 +813,7 @@ fun PangoraApp() {
                     onToggleItem = { state.toggleShoppingItem(it) },
                     onBackClick = { navController.popBackStack() },
                     onFinishShopping = {
-                        state.showToast("Daftar belanja selesai diperbarui")
-                        navController.popBackStack()
+                        state.shareShoppingList()
                     }
                 )
             }
@@ -762,7 +824,7 @@ fun PangoraApp() {
                     profile = state.profile,
                     onBackClick = { navController.popBackStack() },
                     onSave = { name, email, phone, place ->
-                        state.profile = state.profile.copy(name = name, email = email, phone = phone, livingPlace = place)
+                        state.saveProfileUpdate(name, email, phone, place)
                         state.showToast("Profil berhasil disimpan")
                         navController.popBackStack()
                     }
@@ -774,11 +836,7 @@ fun PangoraApp() {
                     selectedAllergies = state.profile.allergies,
                     spiceLevel = state.profile.spiceLevel,
                     onSave = { rest, allergy, spice ->
-                        state.profile = state.profile.copy(
-                            dietaryPreferences = rest,
-                            allergies = allergy,
-                            spiceLevel = spice
-                        )
+                        state.savePreferencesUpdate(rest, allergy, spice)
                         state.showToast("Preferensi makan disimpan")
                         navController.popBackStack()
                     },
@@ -806,14 +864,16 @@ fun PangoraApp() {
                 HelpCenterScreen(
                     faqs = state.faqs,
                     onBackClick = { navController.popBackStack() },
-                    onContactSupportClick = { state.showToast("Tim dukungan Pangora siap membantu di support@pangora.id") }
+                    onContactSupportClick = {
+                        state.submitSupportTicket("Bantuan Aplikasi", "Halo tim Pangora, saya membutuhkan bantuan terkait akun/menu.")
+                    }
                 )
             }
             composable(PangoraRoutes.MEAL_REMINDERS) {
                 MealRemindersScreen(
                     masterEnabled = state.remindersMasterEnabled,
                     reminders = state.mealReminders,
-                    onToggleMaster = { state.remindersMasterEnabled = it },
+                    onToggleMaster = { state.toggleMasterReminders(it) },
                     onToggleReminder = { state.toggleReminder(it) },
                     onBackClick = { navController.popBackStack() }
                 )
@@ -845,12 +905,12 @@ fun PangoraApp() {
                 WriteRecipeInfoScreen(
                     onBackClick = { navController.popBackStack() },
                     onSaveDraftClick = {
-                        state.showToast("Draf resep disimpan")
+                        state.autosaveRecipeDraft()
+                        state.showToast("Draf resep disimpan ke perangkat")
                         navController.popBackStack()
                     },
                     onNextClick = { title, duration ->
-                        state.draftRecipeTitle = title
-                        state.draftRecipeDuration = duration
+                        state.autosaveRecipeDraft(title = title, duration = duration)
                         navController.navigate(PangoraRoutes.WRITE_RECIPE_INGREDIENTS)
                     }
                 )
@@ -859,7 +919,8 @@ fun PangoraApp() {
                 WriteRecipeIngredientsScreen(
                     onBackClick = { navController.popBackStack() },
                     onNextClick = { totalCost, portions ->
-                        state.draftRecipeCostPerPortion = if (portions > 0) totalCost / portions else totalCost
+                        val perPortion = if (portions > 0) totalCost / portions else totalCost
+                        state.autosaveRecipeDraft(costPerPortion = perPortion)
                         navController.navigate(PangoraRoutes.WRITE_RECIPE_STEPS)
                     }
                 )
@@ -867,7 +928,10 @@ fun PangoraApp() {
             composable(PangoraRoutes.WRITE_RECIPE_STEPS) {
                 WriteRecipeStepsScreen(
                     onBackClick = { navController.popBackStack() },
-                    onSaveDraftClick = { state.showToast("Draf langkah disimpan") },
+                    onSaveDraftClick = {
+                        state.autosaveRecipeDraft()
+                        state.showToast("Draf langkah disimpan ke perangkat")
+                    },
                     onNextClick = { navController.navigate(PangoraRoutes.PREVIEW_PUBLISH) }
                 )
             }
@@ -877,8 +941,15 @@ fun PangoraApp() {
                     draftDuration = state.draftRecipeDuration,
                     draftCostPerPortion = state.draftRecipeCostPerPortion,
                     onBackClick = { navController.popBackStack() },
-                    onSaveDraftClick = { state.showToast("Draf resep disimpan") },
-                    onPublishClick = { navController.navigate(PangoraRoutes.RECIPE_SUBMITTED) }
+                    onSaveDraftClick = {
+                        state.autosaveRecipeDraft()
+                        state.showToast("Draf resep disimpan ke perangkat")
+                    },
+                    onPublishClick = { isPublic ->
+                        state.publishCreatorRecipe(isPublic) {
+                            navController.navigate(PangoraRoutes.RECIPE_SUBMITTED)
+                        }
+                    }
                 )
             }
             composable(PangoraRoutes.RECIPE_SUBMITTED) {
@@ -935,13 +1006,13 @@ fun PangoraApp() {
                 addresses = state.savedAddresses,
                 activeAddressLabel = state.profile.addressLabel,
                 onSelectAddress = { addr ->
-                    state.profile = state.profile.copy(addressLabel = addr.title, addressDetail = addr.subtitle)
+                    state.selectLocation(addr.title, addr.subtitle)
                     state.showLocationSheet = false
                     state.showToast("Lokasi diubah ke ${addr.title}")
                 },
                 onUseCurrentGps = {
                     state.showLocationSheet = false
-                    state.showToast("Menggunakan lokasi GPS saat ini")
+                    state.useCurrentGpsLocation()
                 },
                 onDismiss = { state.showLocationSheet = false }
             )
