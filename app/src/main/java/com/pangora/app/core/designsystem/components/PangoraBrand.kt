@@ -52,7 +52,7 @@ fun PangoraLogoMark(
 ) {
     Image(
         painter = painterResource(
-            id = if (white) R.drawable.img_pangora_mark_white else R.drawable.img_pangora_mark
+            id = if (white) R.drawable.ic_pangora_mark_white else R.drawable.ic_pangora_mark
         ),
         contentDescription = "Ikon Pangora",
         modifier = modifier.size(width = size * 0.84f, height = size),
@@ -68,7 +68,7 @@ fun PangoraWordmarkImage(
 ) {
     Image(
         painter = painterResource(
-            id = if (white) R.drawable.img_pangora_wordmark_white else R.drawable.img_pangora_wordmark
+            id = if (white) R.drawable.ic_pangora_wordmark_white else R.drawable.ic_pangora_wordmark
         ),
         contentDescription = "Pangora",
         modifier = modifier.height(height),

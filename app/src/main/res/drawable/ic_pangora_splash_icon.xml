@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- System splash icon (288dp canvas) with the mark at 40dp, same as Figma 1.1, so it hands over seamlessly. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/ic_pangora_mark_white"
+    android:insetLeft="44.16%"
+    android:insetTop="43.06%"
+    android:insetRight="44.16%"
+    android:insetBottom="43.06%" />

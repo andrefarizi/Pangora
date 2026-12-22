@@ -1,20 +1,23 @@
 package com.pangora.app.roles.guest.splash
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.EaseInOut
+import androidx.compose.animation.core.EaseOut
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -22,185 +25,265 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.pangora.app.core.designsystem.components.PangoraLogoFull
 import com.pangora.app.core.designsystem.components.PangoraLogoMark
+import com.pangora.app.core.designsystem.components.PangoraWordmarkImage
 import com.pangora.app.core.designsystem.theme.Neutral0
 import com.pangora.app.core.designsystem.theme.Neutral50
 import com.pangora.app.core.designsystem.theme.Neutral500
-import com.pangora.app.core.designsystem.theme.PangoraSpace
 import com.pangora.app.core.designsystem.theme.Primary100
+import com.pangora.app.core.designsystem.theme.Primary200
 import com.pangora.app.core.designsystem.theme.Primary500
 import com.pangora.app.core.designsystem.theme.Primary600
-import com.pangora.app.core.designsystem.theme.Primary800
+import com.pangora.app.core.designsystem.theme.Primary700
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlin.math.hypot
+import kotlin.math.max
+
+// Prototype timings (Figma "After delay" starts once the previous transition has ended).
+private const val HoldSplash1 = 300L
+private const val HoldSplash2 = 500L
+private const val HoldSplash3 = 700L
+private const val HoldSplash4 = 1200L
+private const val SpringTransition = 700L
+private const val RevealTransition = 800
+private const val LoadingHold = 300L
+private const val LoadingTransition = 250
+
+// Figma spring presets: mass 1, damping 15 -> dampingRatio = 15 / (2 * sqrt(stiffness)).
+private val FigmaBouncy = spring<Float>(dampingRatio = 0.306f, stiffness = 600f)
+private val FigmaGentle = spring<Float>(dampingRatio = 0.75f, stiffness = 100f)
+
+private val MarkMaxHeight = 128.dp
+
+/** Reveal progress at which the cream circle has reached the status bar icons. */
+private const val RevealCoversStatusBar = 0.7f
 
 /**
- * Implements Figma frames:
- * - 1.1 Splash 1 (solid green, small white P mark)
- * - 1.2 Splash 2 (top-left/bottom-right circles, larger white P mark)
- * - 1.3 Splash 3 (bigger circles, white full logo + white tagline)
- * - 1.4 Splash 4 (cream bg, mint circles, colored full logo + grey tagline + 4 loading dots)
+ * Splash 1.1 - 1.4 as one continuous animation, mirroring the Figma prototype (Smart Animate):
+ * - 1.1 -> 1.2: mark pops from 40 to 128 dp while the corner circles slide in (Bouncy, 700 ms)
+ * - 1.2 -> 1.3: mark shrinks and moves up, wordmark + tagline rise and fade in (Gentle, 700 ms)
+ * - 1.3 -> 1.4: cream circle expands from the center and the logo turns colored (Ease in-out, 800 ms)
+ * - 1.4: loading dots cycle until the screen dissolves into the next one
+ *
+ * All positions come from the 402 x 874 frame, anchored to the nearest corner or to the center.
+ *
+ * @param onFinished called once; `skipped` is true when the user tapped to skip.
  */
 @Composable
 fun SplashScreen(
-    onFinished: () -> Unit,
+    onFinished: (skipped: Boolean) -> Unit,
     onLightBackgroundChange: (Boolean) -> Unit = {}
 ) {
-    var stage by remember { mutableIntStateOf(1) }
+    val toSplash2 = remember { Animatable(0f) }
+    val toSplash3 = remember { Animatable(0f) }
+    val toSplash4 = remember { Animatable(0f) }
     var activeDot by remember { mutableIntStateOf(0) }
+    var finished by remember { mutableStateOf(false) }
+    val currentOnFinished by rememberUpdatedState(onFinished)
+    val currentOnLightBackgroundChange by rememberUpdatedState(onLightBackgroundChange)
 
-    LaunchedEffect(stage) {
-        onLightBackgroundChange(stage == 4)
+    // The splash stays composed while it dissolves, so guard against navigating twice.
+    fun finish(skipped: Boolean) {
+        if (finished) return
+        finished = true
+        currentOnFinished(skipped)
     }
 
     LaunchedEffect(Unit) {
-        delay(500)
-        stage = 2
-        delay(550)
-        stage = 3
-        delay(700)
-        stage = 4
-        // Cycle 4 dots smoothly matching Figma 1.4 loading indicator
-        repeat(4) { dot ->
-            activeDot = dot
-            delay(320)
+        // Start counting only once the first frame is on screen, not during cold start.
+        withFrameNanos { }
+        withFrameNanos { }
+
+        delay(HoldSplash1)
+        launch { toSplash2.animateTo(1f, FigmaBouncy) }
+        delay(SpringTransition + HoldSplash2)
+        launch { toSplash3.animateTo(1f, FigmaGentle) }
+        delay(SpringTransition + HoldSplash3)
+        toSplash4.animateTo(1f, tween(RevealTransition, easing = EaseInOut))
+        launch {
+            while (true) {
+                delay(LoadingHold)
+                activeDot = (activeDot + 1) % 4
+                delay(LoadingTransition.toLong())
+            }
         }
-        onFinished()
+        delay(HoldSplash4)
+        finish(skipped = false)
     }
 
-    val isLight = stage == 4
-    val bgColor = if (isLight) Neutral50 else Primary600
+    LaunchedEffect(Unit) {
+        currentOnLightBackgroundChange(false)
+        snapshotFlow { toSplash4.value >= RevealCoversStatusBar }.first { it }
+        currentOnLightBackgroundChange(true)
+    }
+
+    // Value of a property across frames 1.1, 1.2 and 1.3 (1.4 keeps the 1.3 layout).
+    fun keyframes(first: Float, second: Float, third: Float): Float =
+        first + (second - first) * toSplash2.value + (third - second) * toSplash3.value
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(bgColor)
+            .background(Primary600)
             .clickable(
                 indication = null,
                 interactionSource = remember { MutableInteractionSource() },
-                onClick = onFinished
+                onClick = { finish(skipped = true) }
             )
     ) {
-        // Decorative corner circles matching Figma 1.2 / 1.3 / 1.4
-        if (stage >= 2) {
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                when (stage) {
-                    2 -> {
-                        drawCircle(
-                            color = Primary500,
-                            radius = 145.dp.toPx(),
-                            center = Offset(10.dp.toPx(), 18.dp.toPx())
-                        )
-                        drawCircle(
-                            color = Primary800.copy(alpha = 0.65f),
-                            radius = 140.dp.toPx(),
-                            center = Offset(size.width - 10.dp.toPx(), size.height - 18.dp.toPx())
-                        )
-                    }
-                    3 -> {
-                        drawCircle(
-                            color = Primary500,
-                            radius = 210.dp.toPx(),
-                            center = Offset(24.dp.toPx(), 42.dp.toPx())
-                        )
-                        drawCircle(
-                            color = Primary800.copy(alpha = 0.7f),
-                            radius = 200.dp.toPx(),
-                            center = Offset(size.width - 20.dp.toPx(), size.height - 32.dp.toPx())
-                        )
-                    }
-                    4 -> {
-                        drawCircle(
-                            color = Primary100,
-                            radius = 165.dp.toPx(),
-                            center = Offset(10.dp.toPx(), 20.dp.toPx())
-                        )
-                        drawCircle(
-                            color = Primary100,
-                            radius = 165.dp.toPx(),
-                            center = Offset(size.width - 10.dp.toPx(), size.height - 20.dp.toPx())
-                        )
-                    }
-                }
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            // Deco 1, anchored top-left
+            drawCircle(
+                color = Primary500,
+                radius = 210.dp.toPx(),
+                center = Offset(
+                    x = keyframes(-210f, -60f, 20f).dp.toPx(),
+                    y = keyframes(-220f, -50f, 40f).dp.toPx()
+                )
+            )
+            // Deco 2, anchored bottom-right
+            drawCircle(
+                color = Primary700,
+                radius = 190.dp.toPx(),
+                center = Offset(
+                    x = size.width + keyframes(190f, 58f, -22f).dp.toPx(),
+                    y = size.height + keyframes(190f, 46f, -44f).dp.toPx()
+                )
+            )
+
+            val reveal = toSplash4.value
+            if (reveal > 0f) {
+                val startRadius = 4.dp.toPx()
+                // 620 dp in Figma; larger only when needed to cover tablets.
+                val endRadius = max(620.dp.toPx(), hypot(size.width, size.height) / 2f)
+                drawCircle(
+                    color = Neutral50,
+                    radius = startRadius + (endRadius - startRadius) * reveal,
+                    center = center,
+                    alpha = reveal
+                )
+                // "Deco terang" 1 and 2
+                drawCircle(
+                    color = Primary100,
+                    radius = 150.dp.toPx(),
+                    center = Offset(20.dp.toPx(), 30.dp.toPx()),
+                    alpha = reveal
+                )
+                drawCircle(
+                    color = Primary100,
+                    radius = 140.dp.toPx(),
+                    center = Offset(size.width - 12.dp.toPx(), size.height - 24.dp.toPx()),
+                    alpha = reveal
+                )
             }
         }
 
-        Column(
+        Box(
             modifier = Modifier
                 .align(Alignment.Center)
-                .padding(horizontal = PangoraSpace.Xl),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
+                .graphicsLayer {
+                    val scale = keyframes(40f, 128f, 104f) / MarkMaxHeight.value
+                    scaleX = scale
+                    scaleY = scale
+                    translationY = keyframes(0f, 0f, -93f).dp.toPx()
+                }
         ) {
-            when (stage) {
-                1 -> {
-                    PangoraLogoMark(size = 48.dp, white = true)
-                }
-                2 -> {
-                    PangoraLogoMark(size = 108.dp, white = true)
-                }
-                3 -> {
-                    PangoraLogoFull(height = 138.dp, white = true)
-                    Spacer(Modifier.height(PangoraSpace.Sm))
-                    Text(
-                        text = "Makan sehat, sesuai budget.",
-                        style = MaterialTheme.typography.bodyMedium.copy(
-                            fontWeight = FontWeight.Medium,
-                            fontSize = 15.sp
-                        ),
-                        color = Neutral0.copy(alpha = 0.94f),
-                        textAlign = TextAlign.Center
-                    )
-                }
-                else -> {
-                    PangoraLogoFull(height = 138.dp, white = false)
-                    Spacer(Modifier.height(PangoraSpace.Sm))
-                    Text(
-                        text = "Makan sehat, sesuai budget.",
-                        style = MaterialTheme.typography.bodyMedium.copy(
-                            fontWeight = FontWeight.Medium,
-                            fontSize = 15.sp
-                        ),
-                        color = Neutral500,
-                        textAlign = TextAlign.Center
-                    )
-                }
-            }
+            PangoraLogoMark(
+                modifier = Modifier.graphicsLayer { alpha = if (toSplash4.value < 1f) 1f else 0f },
+                size = MarkMaxHeight,
+                white = true
+            )
+            PangoraLogoMark(
+                modifier = Modifier
+                    .graphicsLayer { alpha = toSplash4.value }
+                    .clearAndSetSemantics { },
+                size = MarkMaxHeight
+            )
         }
 
-        // Bottom 4 circular loading dots on Stage 4 (Figma 1.4)
-        if (stage == 4) {
-            Row(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .statusBarsPadding()
-                    .navigationBarsPadding()
-                    .padding(bottom = 56.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                repeat(4) { idx ->
-                    Box(
-                        modifier = Modifier
-                            .size(10.dp)
-                            .clip(CircleShape)
-                            .background(
-                                if (idx == activeDot) Primary600 else Color(0xFFA8DFCE)
-                            )
-                    )
+        Box(
+            modifier = Modifier
+                .align(Alignment.Center)
+                .graphicsLayer {
+                    translationY = keyframes(35f, 35f, -3f).dp.toPx()
+                    alpha = toSplash3.value.coerceIn(0f, 1f)
                 }
-            }
+        ) {
+            PangoraWordmarkImage(
+                modifier = Modifier.graphicsLayer { alpha = if (toSplash4.value < 1f) 1f else 0f },
+                height = 40.dp,
+                white = true
+            )
+            PangoraWordmarkImage(
+                modifier = Modifier
+                    .graphicsLayer { alpha = toSplash4.value }
+                    .clearAndSetSemantics { },
+                height = 40.dp
+            )
+        }
+
+        Text(
+            text = "Makan sehat, sesuai budget.",
+            style = MaterialTheme.typography.bodyLarge,
+            color = lerp(Neutral0, Neutral500, toSplash4.value),
+            modifier = Modifier
+                .align(Alignment.Center)
+                .graphicsLayer {
+                    translationY = keyframes(87f, 87f, 53f).dp.toPx()
+                    alpha = toSplash3.value.coerceIn(0f, 1f)
+                }
+        )
+
+        LoadingDots(
+            activeDot = activeDot,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 98.dp)
+                .graphicsLayer { alpha = toSplash4.value }
+        )
+    }
+}
+
+/** Figma component "Loading": the active dot is 16 dp, the others 12 dp, 10 dp apart. */
+@Composable
+private fun LoadingDots(activeDot: Int, modifier: Modifier = Modifier) {
+    Row(
+        modifier = modifier.height(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        repeat(4) { index ->
+            val isActive = index == activeDot
+            val size by animateDpAsState(
+                targetValue = if (isActive) 16.dp else 12.dp,
+                animationSpec = tween(LoadingTransition, easing = EaseOut),
+                label = "loadingDotSize"
+            )
+            val color by animateColorAsState(
+                targetValue = if (isActive) Primary600 else Primary200,
+                animationSpec = tween(LoadingTransition, easing = EaseOut),
+                label = "loadingDotColor"
+            )
+            Box(
+                modifier = Modifier
+                    .size(size)
+                    .background(color, CircleShape)
+            )
         }
     }
 }

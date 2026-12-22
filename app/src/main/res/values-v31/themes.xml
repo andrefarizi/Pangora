@@ -3,6 +3,6 @@
     <style name="Theme.Pangora" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/pangora_bg_cream</item>
         <item name="android:windowSplashScreenBackground">@color/pangora_green</item>
-        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_pangora_splash_mark</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_pangora_splash_icon</item>
     </style>
 </resources>
