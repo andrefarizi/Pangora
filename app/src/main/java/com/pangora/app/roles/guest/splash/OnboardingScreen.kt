@@ -421,8 +421,13 @@ private fun ScanHero() {
                 modifier = Modifier.size(215.dp),
                 contentScale = ContentScale.Fit
             )
-            // Rounded green corner scan brackets matching Figma 1.7
-            Canvas(modifier = Modifier.size(186.dp)) {
+        }
+        // Rounded green corner scan brackets outside CircleShape clip matching Figma 1.7
+        Canvas(
+            modifier = Modifier
+                .padding(top = 34.dp)
+                .size(196.dp)
+        ) {
                 val stroke = 4.dp.toPx()
                 val arcR = 14.dp.toPx()
                 val arm = 22.dp.toPx()
@@ -447,7 +452,6 @@ private fun ScanHero() {
                 drawArc(c, 0f, 90f, false, Offset(w - arcR * 2, h - arcR * 2), Size(arcR * 2, arcR * 2), style = style)
                 drawLine(c, Offset(w - arcR - arm, h), Offset(w - arcR, h), strokeWidth = stroke, cap = StrokeCap.Round)
                 drawLine(c, Offset(w, h - arcR - arm), Offset(w, h - arcR), strokeWidth = stroke, cap = StrokeCap.Round)
-            }
         }
         FloatingMiniChip(
             imageRes = R.drawable.img_float_telur,
