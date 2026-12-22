@@ -1,6 +1,20 @@
 package com.pangora.app.roles.user.scan
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.DrawableRes
+import androidx.camera.core.Camera
+import androidx.camera.core.CameraSelector
+import androidx.camera.core.ImageCapture
+import androidx.camera.core.ImageCaptureException
+import androidx.camera.core.ImageProxy
+import androidx.camera.core.Preview
+import androidx.camera.lifecycle.ProcessCameraProvider
+import androidx.camera.view.PreviewView
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -33,6 +47,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,10 +61,15 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import java.io.ByteArrayOutputStream
 import com.pangora.app.R
 import com.pangora.app.core.designsystem.components.PangoraIcon
 import com.pangora.app.core.designsystem.components.PangoraIcons
@@ -79,10 +100,34 @@ fun ScanCameraScreen(
     onCloseClick: () -> Unit,
     onReviewIngredientsClick: () -> Unit,
     onFindRecipesClick: () -> Unit,
-    onAddManualClick: () -> Unit
+    onAddManualClick: () -> Unit,
+    onPhotoCaptured: ((ByteArray, () -> Unit) -> Unit)? = null
 ) {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     var state by remember { mutableStateOf(ScanState.DETECTED) }
     var flashOn by remember { mutableStateOf(false) }
+    var hasCameraPermission by remember {
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+        )
+    }
+    var cameraAvailable by remember { mutableStateOf(false) }
+    var boundCamera by remember { mutableStateOf<Camera?>(null) }
+    val imageCapture = remember {
+        ImageCapture.Builder().setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY).build()
+    }
+    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        hasCameraPermission = granted
+    }
+    LaunchedEffect(Unit) {
+        if (!hasCameraPermission) {
+            permissionLauncher.launch(Manifest.permission.CAMERA)
+        }
+    }
+    LaunchedEffect(flashOn, boundCamera) {
+        runCatching { boundCamera?.cameraControl?.enableTorch(flashOn) }
+    }
     val infinite = rememberInfiniteTransition(label = "scanLine")
     val lineProgress by infinite.animateFloat(
         initialValue = 0.1f,
@@ -164,7 +209,7 @@ fun ScanCameraScreen(
         }
         Spacer(Modifier.height(PangoraSpace.Sm))
 
-        // Camera Viewfinder
+        // Camera Viewfinder (Live CameraX when permitted & available, Figma demo fallback otherwise)
         Box(
             modifier = Modifier
                 .weight(1f)
@@ -173,14 +218,43 @@ fun ScanCameraScreen(
                 .clip(PangoraRadius.ShapeXl)
                 .background(Color(0xFFF3EFE6))
         ) {
-            Image(
-                painter = painterResource(id = R.drawable.img_onboarding_kangkung),
-                contentDescription = "Pratinjau kamera bahan",
-                modifier = Modifier
-                    .size(210.dp)
-                    .align(Alignment.Center),
-                contentScale = ContentScale.Fit
-            )
+            if (hasCameraPermission) {
+                AndroidView(
+                    modifier = Modifier.fillMaxSize(),
+                    factory = { ctx ->
+                        PreviewView(ctx).apply {
+                            scaleType = PreviewView.ScaleType.FILL_CENTER
+                            val providerFuture = ProcessCameraProvider.getInstance(ctx)
+                            providerFuture.addListener({
+                                runCatching {
+                                    val provider = providerFuture.get()
+                                    val preview = Preview.Builder().build().also {
+                                        it.surfaceProvider = surfaceProvider
+                                    }
+                                    provider.unbindAll()
+                                    boundCamera = provider.bindToLifecycle(
+                                        lifecycleOwner,
+                                        CameraSelector.DEFAULT_BACK_CAMERA,
+                                        preview,
+                                        imageCapture
+                                    )
+                                    cameraAvailable = true
+                                }
+                            }, ContextCompat.getMainExecutor(ctx))
+                        }
+                    }
+                )
+            }
+            if (!hasCameraPermission || !cameraAvailable) {
+                Image(
+                    painter = painterResource(id = R.drawable.img_onboarding_kangkung),
+                    contentDescription = "Pratinjau kamera bahan",
+                    modifier = Modifier
+                        .size(210.dp)
+                        .align(Alignment.Center),
+                    contentScale = ContentScale.Fit
+                )
+            }
 
             // Guidance pill
             Surface(
@@ -286,7 +360,30 @@ fun ScanCameraScreen(
                         )
                         PangoraYellowButton(
                             text = "Lihat Hasil Deteksi",
-                            onClick = { state = ScanState.DETECTED }
+                            onClick = {
+                                val uploader = onPhotoCaptured
+                                if (hasCameraPermission && cameraAvailable && uploader != null) {
+                                    imageCapture.takePicture(
+                                        ContextCompat.getMainExecutor(context),
+                                        object : ImageCapture.OnImageCapturedCallback() {
+                                            override fun onCaptureSuccess(image: ImageProxy) {
+                                                val bytes = imageProxyToCompressedJpeg(image)
+                                                image.close()
+                                                if (bytes != null) {
+                                                    uploader(bytes) { state = ScanState.DETECTED }
+                                                } else {
+                                                    state = ScanState.DETECTED
+                                                }
+                                            }
+                                            override fun onError(exception: ImageCaptureException) {
+                                                state = ScanState.DETECTED
+                                            }
+                                        }
+                                    )
+                                } else {
+                                    state = ScanState.DETECTED
+                                }
+                            }
                         )
                     }
 
@@ -407,4 +504,22 @@ private fun DarkIngredientChip(label: String, @DrawableRes imageRes: Int) {
             PangoraIcon(PangoraIcons.Plus, contentDescription = null, tint = Neutral0, size = 12.dp)
         }
     }
+}
+
+private fun imageProxyToCompressedJpeg(image: ImageProxy): ByteArray? {
+    return runCatching {
+        val buffer = image.planes[0].buffer
+        val raw = ByteArray(buffer.remaining())
+        buffer.get(raw)
+        val bitmap = BitmapFactory.decodeByteArray(raw, 0, raw.size) ?: return null
+        val maxDim = 1024
+        val scale = minOf(1f, maxDim.toFloat() / maxOf(bitmap.width, bitmap.height))
+        val scaled = if (scale < 1f) {
+            Bitmap.createScaledBitmap(bitmap, (bitmap.width * scale).toInt(), (bitmap.height * scale).toInt(), true)
+        } else bitmap
+        ByteArrayOutputStream().use { out ->
+            scaled.compress(Bitmap.CompressFormat.JPEG, 78, out)
+            out.toByteArray()
+        }
+    }.getOrNull()
 }
