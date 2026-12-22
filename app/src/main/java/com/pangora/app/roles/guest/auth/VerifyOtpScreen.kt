@@ -40,7 +40,8 @@ fun VerifyOtpScreen(
     email: String,
     onBackClick: () -> Unit,
     onVerified: () -> Unit,
-    onResendClick: () -> Unit
+    onResendClick: () -> Unit,
+    onVerifyCode: ((String) -> Unit)? = null
 ) {
     var code by remember { mutableStateOf("4829") }
     var secondsLeft by remember { mutableIntStateOf(42) }
@@ -115,7 +116,10 @@ fun VerifyOtpScreen(
         PangoraPrimaryButton(
             text = "Verifikasi",
             enabled = code.length == 4,
-            onClick = onVerified
+            onClick = {
+                if (onVerifyCode != null) onVerifyCode(code)
+                else onVerified()
+            }
         )
     }
 }

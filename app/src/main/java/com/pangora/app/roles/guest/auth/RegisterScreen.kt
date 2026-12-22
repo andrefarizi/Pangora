@@ -44,7 +44,8 @@ import com.pangora.app.core.designsystem.theme.Primary700
 fun RegisterScreen(
     onBackClick: () -> Unit,
     onRegisterSuccess: (String, String) -> Unit,
-    onLoginClick: () -> Unit
+    onLoginClick: () -> Unit,
+    onRegisterSubmit: ((name: String, email: String, password: String) -> Unit)? = null
 ) {
     var name by remember { mutableStateOf("Raka Pratama") }
     var email by remember { mutableStateOf("raka@email.com") }
@@ -120,7 +121,10 @@ fun RegisterScreen(
         PangoraPrimaryButton(
             text = "Daftar",
             enabled = name.isNotBlank() && email.isNotBlank() && password.length >= 8 && agreed,
-            onClick = { onRegisterSuccess(name.trim(), email.trim()) }
+            onClick = {
+                if (onRegisterSubmit != null) onRegisterSubmit(name.trim(), email.trim(), password)
+                else onRegisterSuccess(name.trim(), email.trim())
+            }
         )
 
         Spacer(Modifier.weight(1f))

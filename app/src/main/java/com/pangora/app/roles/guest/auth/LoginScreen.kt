@@ -44,7 +44,8 @@ fun LoginScreen(
     onBackClick: () -> Unit,
     onLoginSuccess: () -> Unit,
     onForgotPasswordClick: () -> Unit,
-    onRegisterClick: () -> Unit
+    onRegisterClick: () -> Unit,
+    onLoginSubmit: ((email: String, password: String) -> Unit)? = null
 ) {
     var email by remember { mutableStateOf("raka@email.com") }
     var password by remember { mutableStateOf("pangora123") }
@@ -114,7 +115,10 @@ fun LoginScreen(
         PangoraPrimaryButton(
             text = "Masuk",
             enabled = email.isNotBlank() && password.isNotBlank(),
-            onClick = onLoginSuccess
+            onClick = {
+                if (onLoginSubmit != null) onLoginSubmit(email.trim(), password)
+                else onLoginSuccess()
+            }
         )
 
         Spacer(Modifier.weight(1f))
