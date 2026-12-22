@@ -49,6 +49,7 @@ app.get('/api/v1/health', async (_req, res) => {
       service: 'pangora-backend',
       db: 'connected',
       geminiConfigured: Boolean(env.GEMINI_API_KEY),
+      geminiModel: env.GEMINI_MODEL,
       timestamp: new Date().toISOString(),
     });
   } catch (err) {

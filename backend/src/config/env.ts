@@ -13,6 +13,7 @@ const envSchema = z.object({
   OTP_LENGTH: z.coerce.number().int().min(4).max(6).default(4),
   OTP_EXPIRES_MINUTES: z.coerce.number().int().min(1).max(30).default(5),
   GEMINI_API_KEY: z.string().optional().default(''),
+  GEMINI_MODEL: z.string().default('gemini-3.5-flash-lite'),
   OSRM_BASE_URL: z.string().default('https://router.project-osrm.org'),
   CORS_ORIGINS: z.string().default('http://localhost:3001,http://127.0.0.1:3001'),
   UPLOAD_DIR: z.string().default('uploads'),
