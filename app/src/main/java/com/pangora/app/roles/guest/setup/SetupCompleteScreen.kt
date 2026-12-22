@@ -133,7 +133,15 @@ fun SetupCompleteScreen(
                     SummaryRow(
                         icon = PangoraIcons.Leaf,
                         label = "Pantangan",
-                        value = profile.dietaryPreferences.joinToString(", ").ifBlank { "Tidak ada" },
+                        value = buildString {
+                            val diet = profile.dietaryPreferences.joinToString(", ").ifBlank { "Tidak ada" }
+                            append(diet)
+                            val realAllergies = profile.allergies.filter { !it.equals("Tidak ada", ignoreCase = true) }
+                            if (realAllergies.isNotEmpty()) {
+                                append(" · alergi ")
+                                append(realAllergies.joinToString(", ") { it.lowercase() })
+                            }
+                        },
                         onEdit = onEditRestrictions
                     )
                     HorizontalDivider(color = Neutral100, modifier = Modifier.padding(vertical = 12.dp))
@@ -191,15 +199,12 @@ private fun SummaryRow(
         horizontalArrangement = Arrangement.spacedBy(PangoraSpace.Sm),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(
-            modifier = Modifier
-                .size(38.dp)
-                .clip(CircleShape)
-                .background(Primary50),
-            contentAlignment = Alignment.Center
-        ) {
-            PangoraIcon(icon, contentDescription = null, tint = Primary600, size = 18.dp)
-        }
+        PangoraIcon(
+            icon = icon,
+            contentDescription = null,
+            tint = Primary600,
+            size = 20.dp
+        )
         Column(modifier = Modifier.weight(1f)) {
             Text(label, style = MaterialTheme.typography.bodySmall, color = Neutral500)
             Text(

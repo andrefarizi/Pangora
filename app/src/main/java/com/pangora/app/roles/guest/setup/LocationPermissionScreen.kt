@@ -81,7 +81,7 @@ fun LocationPermissionScreen(
             .imePadding()
     ) {
         PangoraTopBar(
-            title = if (showManualForm) "Isi Alamat Manual" else "Izin Lokasi",
+            title = if (showManualForm) "Isi Alamat Manual" else "",
             onBackClick = {
                 if (showManualForm) showManualForm = false else onBackClick()
             }
@@ -133,10 +133,11 @@ fun LocationPermissionScreen(
                             )
                         }
                     }
-                    // Floating price pins
-                    MapPricePin("Rp15rb", Modifier.align(Alignment.TopStart).offset(x = 34.dp, y = 34.dp))
-                    MapPricePin("Rp12rb", Modifier.align(Alignment.TopEnd).offset(x = (-28).dp, y = 58.dp))
-                    MapPricePin("Rp10rb", Modifier.align(Alignment.BottomStart).offset(x = 64.dp, y = (-26).dp))
+                    // Floating price pins matching Figma 3.5 (4 white pills)
+                    MapPricePin("Rp15rb", Modifier.align(Alignment.TopStart).offset(x = 46.dp, y = 32.dp))
+                    MapPricePin("Rp15rb", Modifier.align(Alignment.TopEnd).offset(x = (-22).dp, y = 52.dp))
+                    MapPricePin("Rp15rb", Modifier.align(Alignment.BottomStart).offset(x = 92.dp, y = (-36).dp))
+                    MapPricePin("Rp15rb", Modifier.align(Alignment.BottomEnd).offset(x = (-14).dp, y = (-16).dp))
                 }
 
                 Spacer(Modifier.height(PangoraSpace.Lg))
@@ -174,6 +175,7 @@ fun LocationPermissionScreen(
 
                 Spacer(Modifier.height(PangoraSpace.Md))
                 Row(
+                    modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
@@ -258,16 +260,28 @@ fun LocationPermissionScreen(
 
 @Composable
 private fun MapPricePin(label: String, modifier: Modifier = Modifier) {
-    Surface(
-        modifier = modifier.shadow(4.dp, PangoraRadius.ShapePill, ambientColor = ShadowColorSmall),
-        shape = PangoraRadius.ShapePill,
-        color = Primary600
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(3.dp)
     ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-            color = Neutral0,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+        Surface(
+            modifier = Modifier.shadow(4.dp, PangoraRadius.ShapePill, ambientColor = ShadowColorSmall),
+            shape = PangoraRadius.ShapePill,
+            color = Neutral0
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                color = Neutral900,
+                modifier = Modifier.padding(horizontal = 11.dp, vertical = 4.dp)
+            )
+        }
+        Box(
+            modifier = Modifier
+                .size(6.dp)
+                .clip(CircleShape)
+                .background(Neutral900)
         )
     }
 }

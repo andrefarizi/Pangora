@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import com.pangora.app.core.data.formatRupiah
 import com.pangora.app.core.designsystem.components.BannerTone
 import com.pangora.app.core.designsystem.components.PangoraChip
+import com.pangora.app.core.designsystem.components.PangoraIcons
 import com.pangora.app.core.designsystem.components.PangoraInfoBanner
 import com.pangora.app.core.designsystem.components.PangoraPrimaryButton
 import com.pangora.app.core.designsystem.components.PangoraSegmentedControl
@@ -105,7 +106,7 @@ fun SetupBudgetScreen(
             Spacer(Modifier.height(PangoraSpace.Lg))
 
             PangoraSegmentedControl(
-                options = listOf("Per Hari", "Per Bulan"),
+                options = listOf("Per hari", "Per bulan"),
                 selectedIndex = modeIndex,
                 onOptionSelected = { idx ->
                     modeIndex = idx
@@ -161,30 +162,6 @@ fun SetupBudgetScreen(
             }
 
             Spacer(Modifier.height(PangoraSpace.Md))
-            PangoraInfoBanner(
-                text = "Dengan ${formatRupiah(effectiveDaily)} kamu bisa makan 3 kali sehari, rata-rata ${formatRupiah(avgPerMeal)} per makan.",
-                tone = BannerTone.Success
-            )
-
-            Spacer(Modifier.height(PangoraSpace.Lg))
-            Surface(
-                shape = PangoraRadius.ShapeLg,
-                color = Neutral0,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(modifier = Modifier.padding(PangoraSpace.Md), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        "Pembagian otomatis (30% · 40% · 30%)",
-                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                        color = Neutral900
-                    )
-                    SplitRow("Sarapan (30%)", formatRupiah(settings.breakfastAmount))
-                    SplitRow("Makan siang (40%)", formatRupiah(settings.lunchAmount))
-                    SplitRow("Makan malam (30%)", formatRupiah(settings.dinnerAmount))
-                }
-            }
-
-            Spacer(Modifier.height(PangoraSpace.Md))
             Surface(
                 shape = PangoraRadius.ShapeLg,
                 color = Neutral0,
@@ -213,22 +190,17 @@ fun SetupBudgetScreen(
                     )
                 }
             }
+            Spacer(Modifier.height(PangoraSpace.Md))
+            PangoraInfoBanner(
+                text = "Dengan ${formatRupiah(effectiveDaily)} kamu bisa makan 3 kali sehari, rata-rata ${formatRupiah(avgPerMeal)} per makan.",
+                tone = BannerTone.Info,
+                icon = PangoraIcons.Leaf
+            )
             Spacer(Modifier.height(PangoraSpace.Lg))
         }
 
         Box(modifier = Modifier.padding(PangoraSpace.Lg)) {
             PangoraPrimaryButton(text = "Lanjut", onClick = onNextClick)
         }
-    }
-}
-
-@Composable
-private fun SplitRow(label: String, value: String) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        Text(label, style = MaterialTheme.typography.bodyMedium, color = Neutral500)
-        Text(value, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = Primary700)
     }
 }

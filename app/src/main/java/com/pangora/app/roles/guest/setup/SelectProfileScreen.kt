@@ -149,7 +149,8 @@ fun SelectProfileScreen(
 
             Spacer(Modifier.height(PangoraSpace.Lg))
             PangoraInfoBanner(
-                text = "Tenang, profil bisa kamu ganti kapan saja lewat menu Profil."
+                text = "Tenang, profil bisa kamu ganti kapan saja lewat menu Profil.",
+                icon = PangoraIcons.Leaf
             )
         }
 

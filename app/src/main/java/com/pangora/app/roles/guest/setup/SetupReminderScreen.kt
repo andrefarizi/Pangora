@@ -2,7 +2,6 @@ package com.pangora.app.roles.guest.setup
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -36,18 +35,16 @@ import com.pangora.app.R
 import com.pangora.app.core.designsystem.components.PangoraIcon
 import com.pangora.app.core.designsystem.components.PangoraIcons
 import com.pangora.app.core.designsystem.components.PangoraPrimaryButton
-import com.pangora.app.core.designsystem.components.PangoraStepIndicator
 import com.pangora.app.core.designsystem.components.PangoraToggle
 import com.pangora.app.core.designsystem.components.PangoraTopBar
 import com.pangora.app.core.designsystem.theme.Neutral0
 import com.pangora.app.core.designsystem.theme.Neutral100
-import com.pangora.app.core.designsystem.theme.Neutral200
 import com.pangora.app.core.designsystem.theme.Neutral50
 import com.pangora.app.core.designsystem.theme.Neutral500
 import com.pangora.app.core.designsystem.theme.Neutral900
 import com.pangora.app.core.designsystem.theme.PangoraRadius
 import com.pangora.app.core.designsystem.theme.PangoraSpace
-import com.pangora.app.core.designsystem.theme.Primary50
+import com.pangora.app.core.designsystem.theme.Primary500
 import com.pangora.app.core.designsystem.theme.Primary600
 import com.pangora.app.core.designsystem.theme.Primary700
 import com.pangora.app.core.designsystem.theme.ShadowColorSmall
@@ -80,14 +77,30 @@ fun SetupReminderScreen(
                 )
             }
         )
+        // Full-width 4-segment progress bar (all 4 filled) matching Figma 3.4
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = PangoraSpace.Lg),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            repeat(4) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(5.dp)
+                        .clip(PangoraRadius.ShapePill)
+                        .background(Primary600)
+                )
+            }
+        }
         Column(
             modifier = Modifier
                 .weight(1f)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = PangoraSpace.Lg)
         ) {
-            PangoraStepIndicator(totalSteps = 4, currentStep = 3)
-            Spacer(Modifier.height(PangoraSpace.Lg))
+            Spacer(Modifier.height(PangoraSpace.Md))
 
             Text(
                 text = "Mau diingatkan waktu makan?",
@@ -125,20 +138,14 @@ fun SetupReminderScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(PangoraSpace.Sm)
                         ) {
-                            Box(
+                            Image(
+                                painter = painterResource(id = imageRes),
+                                contentDescription = entry.title,
                                 modifier = Modifier
-                                    .size(44.dp)
-                                    .clip(PangoraRadius.ShapeMd)
-                                    .background(Primary50),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Image(
-                                    painter = painterResource(id = imageRes),
-                                    contentDescription = entry.title,
-                                    modifier = Modifier.size(34.dp),
-                                    contentScale = ContentScale.Fit
-                                )
-                            }
+                                    .size(46.dp)
+                                    .clip(PangoraRadius.ShapeMd),
+                                contentScale = ContentScale.Crop
+                            )
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = entry.title,
@@ -152,16 +159,15 @@ fun SetupReminderScreen(
                                     maxLines = 1
                                 )
                             }
-                            // Time pill
+                            // Time pill matching Figma 3.4
                             Surface(
-                                shape = PangoraRadius.ShapePill,
-                                color = Neutral50,
-                                modifier = Modifier.border(1.dp, Neutral200, PangoraRadius.ShapePill)
+                                shape = PangoraRadius.ShapeMd,
+                                color = Neutral100
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(3.dp)
                                 ) {
                                     Text(
                                         text = entry.time,
@@ -209,16 +215,16 @@ fun SetupReminderScreen(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(38.dp)
+                            .size(40.dp)
                             .clip(PangoraRadius.ShapeMd)
-                            .background(Primary600),
+                            .background(Primary500),
                         contentAlignment = Alignment.Center
                     ) {
-                        Image(
-                            painter = painterResource(id = R.drawable.img_pangora_mark_white),
+                        PangoraIcon(
+                            icon = PangoraIcons.Utensils,
                             contentDescription = "Pangora",
-                            modifier = Modifier.size(22.dp),
-                            contentScale = ContentScale.Fit
+                            tint = Neutral0,
+                            size = 20.dp
                         )
                     }
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -233,7 +239,7 @@ fun SetupReminderScreen(
                                     fontWeight = FontWeight.Bold,
                                     letterSpacing = 0.8.sp
                                 ),
-                                color = Primary700
+                                color = Neutral500
                             )
                             Text(
                                 text = "12.00",
@@ -247,7 +253,7 @@ fun SetupReminderScreen(
                             color = Neutral900
                         )
                         Text(
-                            text = "Sisa budget hari ini Rp17.000. Ada 3 menu di bawah Rp15.000 di dekatmu.",
+                            text = "Nasi + Sayur Sop Rp12.000 di Warung Bu Sri masih pas dengan sisa budgetmu.",
                             style = MaterialTheme.typography.bodySmall,
                             color = Neutral500
                         )
