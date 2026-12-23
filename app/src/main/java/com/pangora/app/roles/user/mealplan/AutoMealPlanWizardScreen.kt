@@ -1,5 +1,8 @@
 package com.pangora.app.roles.user.mealplan
 
+import com.pangora.app.core.data.formatRupiah
+import com.pangora.app.core.util.PangoraDates
+import com.pangora.app.core.model.MealPlanPreview
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -66,25 +69,32 @@ private enum class AutoPlanStep { FORM, GENERATING, PREVIEW }
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AutoMealPlanWizardScreen(
+    dailyBudget: Int,
+    pantryItems: List<String>,
+    isBusy: Boolean,
     onBackClick: () -> Unit,
-    onApplyPlan: () -> Unit
+    onPreview: (days: Int, usePantry: Boolean, onResult: (MealPlanPreview?) -> Unit) -> Unit,
+    onApplyPlan: (days: Int, usePantry: Boolean) -> Unit
 ) {
     var step by remember { mutableStateOf(AutoPlanStep.FORM) }
     var daysCount by remember { mutableIntStateOf(7) }
-    var usePantry by remember { mutableStateOf(true) }
+    var usePantry by remember { mutableStateOf(pantryItems.isNotEmpty()) }
     var progress by remember { mutableIntStateOf(0) }
+
+    var preview by remember { mutableStateOf<MealPlanPreview?>(null) }
 
     LaunchedEffect(step) {
         if (step == AutoPlanStep.GENERATING) {
             progress = 20
-            delay(400)
-            progress = 55
-            delay(450)
-            progress = 80
-            delay(450)
-            progress = 100
-            delay(300)
-            step = AutoPlanStep.PREVIEW
+            onPreview(daysCount, usePantry) { result ->
+                preview = result
+                progress = 100
+                step = if (result == null) AutoPlanStep.FORM else AutoPlanStep.PREVIEW
+            }
+            while (progress < 80) {
+                delay(350)
+                if (progress < 80) progress += 20
+            }
         }
     }
 
@@ -101,7 +111,7 @@ fun AutoMealPlanWizardScreen(
                 AutoPlanStep.GENERATING -> "Menyusun Rencana"
                 AutoPlanStep.PREVIEW -> "Pratinjau Rencana"
             },
-            onBackClick = onBackClick
+            onBackClick = { if (step == AutoPlanStep.PREVIEW) step = AutoPlanStep.FORM else onBackClick() }
         )
 
         when (step) {
@@ -132,9 +142,9 @@ fun AutoMealPlanWizardScreen(
                         Row(modifier = Modifier.padding(PangoraSpace.Md), verticalAlignment = Alignment.CenterVertically) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text("2. Gunakan bahan di dapur", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = Neutral900)
-                                Text("Telur, tempe, dan bayam dari hasil scan.", style = MaterialTheme.typography.bodySmall, color = Neutral500)
+                                Text(if (pantryItems.isEmpty()) "Belum ada bahan. Scan atau tambah bahan dulu lewat Scan Bahan." else pantryItems.joinToString(", "), style = MaterialTheme.typography.bodySmall, color = Neutral500)
                             }
-                            PangoraToggle(checked = usePantry, onCheckedChange = { usePantry = it })
+                            PangoraToggle(checked = usePantry, onCheckedChange = { usePantry = it && pantryItems.isNotEmpty() })
                         }
                     }
                 }
@@ -158,15 +168,18 @@ fun AutoMealPlanWizardScreen(
                     Text("Biasanya kurang dari 10 detik.", style = MaterialTheme.typography.bodySmall, color = Neutral500, textAlign = TextAlign.Center)
                     Spacer(Modifier.height(PangoraSpace.Lg))
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                        ChecklistLine("Menyesuaikan budget Rp25.000/hari", progress >= 20)
-                        ChecklistLine("Memakai bahan: telur, tempe, bayam", progress >= 55)
+                        ChecklistLine("Menyesuaikan budget ${formatRupiah(dailyBudget)}/hari", progress >= 20)
+                        ChecklistLine(if (usePantry) "Memakai bahan: ${pantryItems.joinToString(", ")}" else "Menyaring pantangan dan alergimu", progress >= 40)
                         ChecklistLine("Memilih ${daysCount * 3} menu yang bervariasi", progress >= 80)
                         ChecklistLine("Membuat daftar belanja", progress >= 100)
                     }
                 }
             }
 
-            AutoPlanStep.PREVIEW -> {
+            AutoPlanStep.PREVIEW -> preview?.let { plan ->
+                val planDays = plan.days.size.coerceAtLeast(1)
+                val average = plan.totalCost / planDays
+                val saved = plan.dailyBudget * planDays - plan.totalCost
                 Column(
                     modifier = Modifier
                         .weight(1f)
@@ -176,38 +189,40 @@ fun AutoMealPlanWizardScreen(
                 ) {
                     Surface(shape = PangoraRadius.ShapeXl, color = Neutral0, modifier = Modifier.fillMaxWidth()) {
                         Column(modifier = Modifier.padding(PangoraSpace.Lg), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            PangoraBadge("$daysCount hari · ${daysCount * 3} menu", BadgeTone.Green)
-                            Text("Total belanja ≈ Rp142.000", style = MaterialTheme.typography.headlineSmall, color = Primary700)
-                            Text("Rata-rata Rp20.300/hari, hemat Rp33.000 dari budget", style = MaterialTheme.typography.bodySmall, color = Neutral500)
+                            PangoraBadge("${plan.days.size} hari · ${plan.days.sumOf { it.meals.size }} menu", BadgeTone.Green)
+                            Text("Total makan ≈ ${formatRupiah(plan.totalCost)}", style = MaterialTheme.typography.headlineSmall, color = Primary700)
+                            Text("Rata-rata ${formatRupiah(average)}/hari, " + if (saved >= 0) "hemat ${formatRupiah(saved)} dari budget" else "lebih ${formatRupiah(-saved)} dari budget", style = MaterialTheme.typography.bodySmall, color = Neutral500)
                         }
                     }
-                    listOf(
-                        Triple("Senin, 16 November", "Rp19.500", "Bubur Ayam · Telur Balado · Orek Tempe"),
-                        Triple("Selasa, 17 November", "Rp20.000", "Telur Dadar · Soto Ayam · Mie Kuah"),
-                        Triple("Rabu, 18 November", "Rp21.500", "Bubur Ayam · Gado-gado · Cah Kangkung")
-                    ).forEach { (date, cost, summary) ->
+                    plan.days.forEach { day ->
                         Surface(shape = PangoraRadius.ShapeLg, color = Neutral0, modifier = Modifier.fillMaxWidth()) {
                             Row(
                                 modifier = Modifier.padding(PangoraSpace.Md),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text("$date · $cost", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = Neutral900)
-                                    Text(summary, style = MaterialTheme.typography.bodySmall, color = Neutral500)
+                                    Text("${PangoraDates.fullLabel(day.date)} · ${formatRupiah(day.totalCost)}", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = Neutral900)
+                                    Text(day.meals.joinToString(" · ") { it.title }, style = MaterialTheme.typography.bodySmall, color = Neutral500)
                                 }
-                                PangoraIcon(PangoraIcons.RefreshCw, contentDescription = "Tukar", tint = Primary700, size = 20.dp)
                             }
                         }
                     }
                     Surface(shape = PangoraRadius.ShapeLg, color = Neutral0, modifier = Modifier.fillMaxWidth()) {
                         Row(modifier = Modifier.padding(PangoraSpace.Md), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text("Bahan yang perlu dibeli", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = Neutral900)
-                            Text("16 item", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = Primary700)
+                            Text("${plan.shoppingItems.size} item", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = Primary700)
                         }
                     }
                 }
                 Box(modifier = Modifier.padding(PangoraSpace.Lg)) {
-                    PangoraPrimaryButton(text = "Terapkan Rencana", onClick = onApplyPlan)
+                    Column(verticalArrangement = Arrangement.spacedBy(PangoraSpace.Xs)) {
+                        Text("Menu pada tanggal yang sama akan diganti. Setelah diterapkan, tiap menu bisa ditukar.", style = MaterialTheme.typography.labelSmall, color = Neutral500)
+                        PangoraPrimaryButton(
+                            text = if (isBusy) "Menerapkan…" else "Terapkan Rencana",
+                            enabled = !isBusy,
+                            onClick = { onApplyPlan(daysCount, usePantry) }
+                        )
+                    }
                 }
             }
         }

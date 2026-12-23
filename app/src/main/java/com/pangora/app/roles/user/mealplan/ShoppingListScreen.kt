@@ -106,6 +106,15 @@ fun ShoppingListScreen(
                 }
             }
 
+            if (items.isEmpty()) {
+                item {
+                    Text(
+                        "Daftar belanja masih kosong. Isi rencana makanmu dulu, bahannya akan muncul di sini.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Neutral500
+                    )
+                }
+            }
             grouped.forEach { (category, groupItems) ->
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {

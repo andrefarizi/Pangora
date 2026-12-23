@@ -1,5 +1,13 @@
 package com.pangora.app.roles.user.mealplan
 
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.pangora.app.core.designsystem.theme.SemanticError
+import com.pangora.app.core.util.PangoraDates
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -87,20 +95,26 @@ import com.pangora.app.core.model.PlannedMeal
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MealPlanScreen(
-    days: List<MealPlanDay>,
+    planWeek: (weekOffset: Int) -> List<MealPlanDay>,
     dailyBudget: Int,
     menus: List<MenuItem>,
-    onAssignMeal: (dayId: String, slot: MealSlotType, menu: MenuItem) -> Unit,
+    onAssignMeal: (date: String, slot: MealSlotType, menu: MenuItem) -> Unit,
+    onCopyWeek: (onSuccess: () -> Unit) -> Unit,
     onAutoPlanClick: () -> Unit,
     onShoppingListClick: () -> Unit,
     onMenuClick: (String) -> Unit
 ) {
-    var weekIndex by remember { mutableIntStateOf(0) } // 0 = Minggu ini, 1 = Minggu depan (empty state 10.1)
-    var selectedDayIndex by remember { mutableIntStateOf(5) } // Sab 14 (10.5)
+    val today = PangoraDates.today()
+    val todayIndex = PangoraDates.weekOf(today).indexOf(today).coerceAtLeast(0)
+    var weekIndex by rememberSaveable { mutableIntStateOf(0) } // 0 = Minggu ini, 1 = Minggu depan
+    var selectedDayIndex by rememberSaveable { mutableIntStateOf(todayIndex) }
+    var manualNextWeek by rememberSaveable { mutableStateOf(false) }
+    val days = planWeek(weekIndex)
+    val thisWeek = planWeek(0)
     var pickerSlot by remember { mutableStateOf<MealSlotType?>(null) }
 
     val selectedDay = days.getOrElse(selectedDayIndex) { days.first() }
-    val remaining = (dailyBudget - selectedDay.totalCost).coerceAtLeast(0)
+    val remaining = dailyBudget - selectedDay.totalCost
     val allFilled = selectedDay.breakfast != null && selectedDay.lunch != null && selectedDay.dinner != null
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
@@ -122,7 +136,7 @@ fun MealPlanScreen(
                 Column {
                     Text("Rencana Makan", style = MaterialTheme.typography.headlineMedium, color = Neutral900)
                     Text(
-                        if (weekIndex == 0) "Minggu ini · 9–15 November" else "Minggu depan · 16–22 November",
+                        (if (weekIndex == 0) "Minggu ini · " else "Minggu depan · ") + PangoraDates.rangeLabel(days.first().date, days.last().date),
                         style = MaterialTheme.typography.bodySmall,
                         color = Neutral500
                     )
@@ -140,24 +154,30 @@ fun MealPlanScreen(
             PangoraSegmentedControl(
                 options = listOf("Minggu ini", "Minggu depan"),
                 selectedIndex = weekIndex,
-                onOptionSelected = { weekIndex = it }
+                onOptionSelected = {
+                    weekIndex = it
+                    selectedDayIndex = if (it == 0) todayIndex else 0
+                }
             )
         }
 
-        if (weekIndex == 1) {
+        if (weekIndex == 1 && !manualNextWeek && days.none { it.hasAnyMeal }) {
             // 10.1 Rencana Kosong
             item {
                 LazyRow(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    items(listOf("Sen" to "16", "Sel" to "17", "Rab" to "18", "Kam" to "19", "Jum" to "20", "Sab" to "21", "Min" to "22")) { (dLabel, dNum) ->
+                    items(days, key = { it.id }) { d ->
                         PangoraDayChip(
-                            dayLabel = dLabel,
-                            dateNumber = dNum,
-                            selected = dNum == "16",
+                            dayLabel = d.dayShort,
+                            dateNumber = d.dateNumber,
+                            selected = d.id == selectedDay.id,
                             hasPlan = false,
-                            onClick = {}
+                            onClick = {
+                                selectedDayIndex = days.indexOf(d)
+                                manualNextWeek = true
+                            }
                         )
                     }
                 }
@@ -194,7 +214,7 @@ fun MealPlanScreen(
                         icon = PangoraIcons.WandSparkles,
                         title = "Buat otomatis",
                         badge = "Disarankan",
-                        subtitle = "Pangora menyusun 7 hari menu sesuai budget, selera, dan bahan di dapurmu.",
+                        subtitle = "Pangora menyusun menu mulai hari ini sesuai budget, selera, dan bahan di dapurmu.",
                         highlighted = true,
                         onClick = onAutoPlanClick
                     )
@@ -203,14 +223,14 @@ fun MealPlanScreen(
                         title = "Susun sendiri",
                         badge = null,
                         subtitle = "Pilih menu untuk tiap waktu makan satu per satu.",
-                        onClick = { weekIndex = 0; selectedDayIndex = 6 }
+                        onClick = { manualNextWeek = true }
                     )
                     PlanOptionCard(
                         icon = PangoraIcons.RefreshCw,
                         title = "Salin minggu ini",
                         badge = null,
-                        subtitle = "Gunakan ulang jadwal makan minggu 9–15 November.",
-                        onClick = { weekIndex = 0 }
+                        subtitle = "Gunakan ulang jadwal makan ${PangoraDates.rangeLabel(thisWeek.first().date, thisWeek.last().date)}.",
+                        onClick = { onCopyWeek { selectedDayIndex = 0 } }
                     )
                 }
             }
@@ -239,7 +259,7 @@ fun MealPlanScreen(
                 Surface(shape = PangoraRadius.ShapeXl, color = Neutral0, modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(PangoraSpace.Md), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("Estimasi hari ini", style = MaterialTheme.typography.bodySmall, color = Neutral500)
+                            Text(if (selectedDay.date == today) "Estimasi hari ini" else "Estimasi ${selectedDay.fullDateLabel}", style = MaterialTheme.typography.bodySmall, color = Neutral500)
                             Text(
                                 "${formatRupiah(selectedDay.totalCost)} dari ${formatRupiah(dailyBudget)}",
                                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
@@ -247,20 +267,21 @@ fun MealPlanScreen(
                             )
                         }
                         LinearProgressIndicator(
-                            progress = { (selectedDay.totalCost.toFloat() / dailyBudget.toFloat()).coerceIn(0f, 1f) },
+                            progress = { (selectedDay.totalCost.toFloat() / dailyBudget.coerceAtLeast(1)).coerceIn(0f, 1f) },
                             modifier = Modifier.fillMaxWidth().height(8.dp).clip(PangoraRadius.ShapePill),
-                            color = if (allFilled) Primary600 else Accent500,
+                            color = if (remaining < 0) SemanticError else if (allFilled) Primary600 else Accent500,
                             trackColor = Neutral100,
                             strokeCap = StrokeCap.Round
                         )
                         Text(
-                            text = if (allFilled) {
-                                "Pas di budget. Semua jadwal makan hari ini terisi."
-                            } else {
-                                "Sisa ${formatRupiah(remaining)} untuk mengisi slot kosong."
+                            text = when {
+                                remaining < 0 -> "Melebihi budget ${formatRupiah(-remaining)}. Ganti salah satu menu supaya pas."
+                                allFilled && remaining == 0 -> "Pas di budget. Semua jadwal makan terisi."
+                                allFilled -> "Semua jadwal makan terisi, masih sisa ${formatRupiah(remaining)}."
+                                else -> "Sisa ${formatRupiah(remaining)} untuk mengisi slot kosong."
                             },
                             style = MaterialTheme.typography.bodySmall,
-                            color = if (allFilled) Primary700 else Neutral500
+                            color = if (remaining < 0) SemanticError else if (allFilled) Primary700 else Neutral500
                         )
                     }
                 }
@@ -317,14 +338,27 @@ fun MealPlanScreen(
     pickerSlot?.let { slot ->
         ModalBottomSheet(
             onDismissRequest = { pickerSlot = null },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             containerColor = Neutral0,
             shape = PangoraRadius.ShapeXl
         ) {
+            // Harga menu yang sedang diganti dikembalikan dulu ke sisa budget.
+            val replaced = when (slot) {
+                MealSlotType.BREAKFAST -> selectedDay.breakfast
+                MealSlotType.LUNCH -> selectedDay.lunch
+                else -> selectedDay.dinner
+            }
+            val slotBudget = remaining + (replaced?.price ?: 0)
+            val options = menus.filter { it.id != replaced?.menuId }
+                .sortedWith(compareBy<MenuItem> { it.price > slotBudget }.thenByDescending { it.rating })
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .heightIn(max = 560.dp)
+                    .verticalScroll(rememberScrollState())
+                    .navigationBarsPadding()
                     .padding(horizontal = PangoraSpace.Lg)
-                    .padding(bottom = PangoraSpace.Xl),
+                    .padding(bottom = PangoraSpace.Lg),
                 verticalArrangement = Arrangement.spacedBy(PangoraSpace.Sm)
             ) {
                 Text(
@@ -333,20 +367,20 @@ fun MealPlanScreen(
                     color = Neutral900
                 )
                 Text(
-                    "Rekomendasi yang pas dengan sisa budget ${formatRupiah(remaining)}",
+                    if (slotBudget > 0) "${selectedDay.fullDateLabel} · sisa budget ${formatRupiah(slotBudget)}" else "${selectedDay.fullDateLabel} · budget hari ini sudah habis",
                     style = MaterialTheme.typography.bodySmall,
                     color = Neutral500
                 )
-                menus.sortedBy { it.price }.take(4).forEach { menu ->
+                options.forEach { menu ->
                     PangoraMenuCard(
                         title = menu.title,
                         priceFormatted = formatRupiah(menu.price),
                         metaText = "${menu.calories} kkal · ${menu.proteinG} g protein",
-                        badgeText = if (menu.price <= remaining || remaining == 0) "Pas budget" else "Hemat",
-                        badgeTone = if (menu.price <= remaining) BadgeTone.Green else BadgeTone.Yellow,
+                        badgeText = if (menu.price <= slotBudget) "Pas budget" else "Melebihi budget",
+                        badgeTone = if (menu.price <= slotBudget) BadgeTone.Green else BadgeTone.Yellow,
                         imageRes = menu.imageRes,
                         onClick = {
-                            onAssignMeal(selectedDay.id, slot, menu)
+                            onAssignMeal(selectedDay.date, slot, menu)
                             pickerSlot = null
                         }
                     )
@@ -396,7 +430,12 @@ private fun MealSlotCard(
                         PangoraIcon(PangoraIcons.Check, contentDescription = "Selesai", tint = Neutral0, size = 16.dp)
                     }
                 } else {
-                    PangoraIcon(PangoraIcons.ChevronRight, contentDescription = null, tint = Neutral500, size = 20.dp)
+                    Text(
+                        "Ganti",
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                        color = Primary700,
+                        modifier = Modifier.clip(PangoraRadius.ShapePill).clickable(onClick = onAddClick).padding(10.dp)
+                    )
                 }
             }
         }
