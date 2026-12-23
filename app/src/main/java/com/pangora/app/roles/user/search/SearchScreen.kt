@@ -1,5 +1,9 @@
 package com.pangora.app.roles.user.search
 
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
 import com.pangora.app.core.designsystem.components.PangoraPrimaryButton
 import com.pangora.app.core.model.MenuItem
 import androidx.compose.foundation.background
@@ -68,6 +72,16 @@ fun SearchScreen(
     fun countFor(term: String) = "${menus.count { it.matchesSearch(term) }} menu"
     val popular = listOf("Ayam geprek", "Nasi goreng", "Bubur ayam", "Mie ayam", "Gado-gado", "Soto")
 
+    // Keyboard langsung terbuka saat halaman ini pertama kali dibuka, tidak saat kembali dari hasil.
+    val searchFocus = remember { FocusRequester() }
+    var focusedOnce by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (!focusedOnce) {
+            focusedOnce = true
+            searchFocus.requestFocus()
+        }
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -82,7 +96,7 @@ fun SearchScreen(
             placeholder = "Cari menu, bahan, atau warung",
             onFilterClick = onFilterClick,
             onSearch = submit,
-            modifier = Modifier.padding(horizontal = PangoraSpace.Md)
+            modifier = Modifier.padding(horizontal = PangoraSpace.Md).focusRequester(searchFocus)
         )
 
         LazyColumn(
