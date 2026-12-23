@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { query } from '../db/pool';
 import { asyncHandler, HttpError } from '../middleware/errorHandler';
 import { optionalAuth, requireAuth } from '../middleware/auth';
+import { timeAgo } from '../utils/dates';
 
 const router = Router();
 
@@ -29,7 +30,7 @@ router.get(
         authorName: row.author_name,
         handle: row.handle || '@user',
         initials: String(row.author_name).slice(0, 2).toUpperCase(),
-        timeAgo: 'Baru-baru ini',
+        timeAgo: timeAgo(row.created_at),
         text: row.body,
         likes: Number(row.likes_count),
         isLiked: Boolean(row.is_liked),
@@ -61,6 +62,7 @@ router.post(
       })
       .parse(req.body);
 
+    const author = await query<any>('SELECT full_name, handle FROM users WHERE id = $1', [req.user!.sub]);
     const inserted = await query(
       `INSERT INTO comments (recipe_id, user_id, parent_comment_id, body)
        VALUES ($1,$2,$3,$4) RETURNING *`,
@@ -69,9 +71,9 @@ router.post(
     res.status(201).json({
       comment: {
         id: inserted.rows[0].id,
-        authorName: req.user!.name,
-        handle: '@' + req.user!.email.split('@')[0],
-        initials: req.user!.name.slice(0, 2).toUpperCase(),
+        authorName: author.rows[0].full_name,
+        handle: author.rows[0].handle || '@user',
+        initials: String(author.rows[0].full_name).slice(0, 2).toUpperCase(),
         timeAgo: 'Baru saja',
         text: inserted.rows[0].body,
         likes: 0,
@@ -109,14 +111,16 @@ router.post(
       .object({
         caption: z.string().max(500).default(''),
         rating: z.number().int().min(1).max(5).default(5),
-        photoUrl: z.string().optional(),
+        photoUrl: z.string({ required_error: 'Foto hasil masak wajib diunggah.' }).min(1),
       })
       .parse(req.body);
+    const recipe = await query('SELECT 1 FROM recipes WHERE id::text = $1', [req.params.id]);
+    if (recipe.rowCount === 0) throw new HttpError(404, 'Resep tidak ditemukan.');
 
     const inserted = await query(
       `INSERT INTO recooks (recipe_id, user_id, caption, rating, photo_url)
        VALUES ($1,$2,$3,$4,$5) RETURNING *`,
-      [req.params.id, req.user!.sub, body.caption, body.rating, body.photoUrl || null]
+      [req.params.id, req.user!.sub, body.caption, body.rating, body.photoUrl]
     );
     res.status(201).json({ recook: inserted.rows[0] });
   })
@@ -164,6 +168,7 @@ router.post(
   asyncHandler(async (req, res) => {
     const followerId = req.user!.sub;
     const creatorId = req.params.id;
+    if (creatorId === followerId) throw new HttpError(400, 'Kamu tidak bisa mengikuti akunmu sendiri.');
     const existing = await query('SELECT 1 FROM user_follows WHERE follower_id = $1 AND creator_id = $2', [followerId, creatorId]);
     if (existing.rowCount && existing.rowCount > 0) {
       await query('DELETE FROM user_follows WHERE follower_id = $1 AND creator_id = $2', [followerId, creatorId]);
@@ -215,7 +220,7 @@ router.get(
   requireAuth,
   asyncHandler(async (req, res) => {
     const cols = await query(
-      `SELECT c.*, (SELECT COUNT(*)::int FROM collection_items ci WHERE ci.collection_id = c.id) AS recipe_count
+      `SELECT c.*, ARRAY(SELECT ci.recipe_id::text FROM collection_items ci WHERE ci.collection_id = c.id) AS recipe_ids
        FROM collections c WHERE c.user_id = $1 ORDER BY c.created_at ASC`,
       [req.user!.sub]
     );
@@ -225,7 +230,8 @@ router.get(
         name: c.name,
         colorHex: c.color_hex,
         drawableKey: c.drawable_key,
-        recipeCount: Number(c.recipe_count),
+        recipeCount: c.recipe_ids.length,
+        recipeIds: c.recipe_ids,
       })),
     });
   })
@@ -279,7 +285,8 @@ router.get(
     const menuIds = favs.rows.filter((f: any) => f.target_type === 'MENU').map((f: any) => f.target_id);
     const recipeIds = favs.rows.filter((f: any) => f.target_type === 'RECIPE').map((f: any) => f.target_id);
     const warungIds = favs.rows.filter((f: any) => f.target_type === 'WARUNG').map((f: any) => f.target_id);
-    res.json({ menuIds, recipeIds, warungIds });
+    const follows = await query<any>('SELECT creator_id FROM user_follows WHERE follower_id = $1', [req.user!.sub]);
+    res.json({ menuIds, recipeIds, warungIds, creatorIds: follows.rows.map((f) => f.creator_id) });
   })
 );
 
@@ -300,6 +307,9 @@ router.post(
     );
     if (existing.rowCount && existing.rowCount > 0) {
       await query('DELETE FROM user_favorites WHERE id = $1', [existing.rows[0].id]);
+      if (body.targetType === 'RECIPE') {
+        await query('UPDATE recipes SET saves_count = GREATEST(0, saves_count - 1) WHERE id::text = $1', [body.targetId]);
+      }
       res.json({ isFavorite: false });
     } else {
       await query('INSERT INTO user_favorites (user_id, target_type, target_id) VALUES ($1,$2,$3)', [
@@ -307,6 +317,9 @@ router.post(
         body.targetType,
         body.targetId,
       ]);
+      if (body.targetType === 'RECIPE') {
+        await query('UPDATE recipes SET saves_count = saves_count + 1 WHERE id::text = $1', [body.targetId]);
+      }
       res.json({ isFavorite: true });
     }
   })
