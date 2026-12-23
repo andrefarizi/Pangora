@@ -180,6 +180,39 @@ async function run() {
     const notifs = await request(baseUrl, '/notifications', { headers: userAuth });
     check('creator received approval notification', notifs.status === 200 && notifs.json.notifications.some((n: any) => n.refId === draftId));
 
+    const approveAgain = await request(baseUrl, `/admin/recipes/${draftId}/review`, {
+      method: 'PATCH',
+      headers: adminAuth,
+      body: JSON.stringify({ decision: 'APPROVE' }),
+    });
+    check('resep terbit tidak bisa disetujui lagi', approveAgain.status === 409);
+    const noReason = await request(baseUrl, `/admin/recipes/${draftId}/review`, {
+      method: 'PATCH',
+      headers: adminAuth,
+      body: JSON.stringify({ decision: 'REJECT' }),
+    });
+    check('menolak resep wajib beralasan', noReason.status === 400);
+
+    // Hak akses per peran
+    const loginAs = async (email: string, password: string) => {
+      const res = await request(baseUrl, '/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) });
+      return { Authorization: `Bearer ${res.json.accessToken}` };
+    };
+    const modAuth = await loginAs('mod@pangora.id', 'mod123');
+    const dataAuth = await loginAs('data@pangora.id', 'data123');
+    const statusOf = async (path: string, headers: Record<string, string>) => (await request(baseUrl, path, { headers })).status;
+    check('moderator hanya modul konten', (await statusOf('/admin/reports', modAuth)) === 200 && (await statusOf('/admin/ingredients', modAuth)) === 403 && (await statusOf('/admin/settings', modAuth)) === 403);
+    check('admin data hanya modul data', (await statusOf('/admin/ingredients', dataAuth)) === 200 && (await statusOf('/admin/users', dataAuth)) === 403);
+
+    const patch = (path: string, headers: Record<string, string>, body: unknown, method = 'PATCH') =>
+      request(baseUrl, path, { method, headers, body: JSON.stringify(body) });
+    const adminId = adminLogin.json.user.id;
+    check('moderator tidak bisa memblokir admin', (await patch(`/admin/users/${adminId}/status`, modAuth, { accountStatus: 'BLOCKED' })).status === 403);
+    check('admin tidak bisa memblokir diri sendiri', (await patch(`/admin/users/${adminId}/status`, adminAuth, { accountStatus: 'BLOCKED' })).status === 400);
+    check('pengaturan di luar batas ditolak', (await patch('/admin/settings', adminAuth, { stale_price_days: -5 }, 'PUT')).status === 400);
+    const google = await request(baseUrl, '/auth/google', { method: 'POST', body: JSON.stringify({ email: 'raka@email.com' }) });
+    check('masuk Google tanpa verifikasi ditutup', google.status === 501 && !google.json.accessToken);
+
     // 9. Akun baru: verifikasi, data kosong, rencana sendiri, reset kata sandi
     const email = `smoke.${Date.now()}@pangora.test`;
     const json = (body: unknown) => ({ method: 'POST', body: JSON.stringify(body) });
@@ -192,6 +225,13 @@ async function run() {
       const newAuth = { Authorization: `Bearer ${verify.json.accessToken}` };
       const me = await request(baseUrl, '/me', { headers: newAuth });
       check('akun baru mulai dari nol', me.json.streakDays === 0 && me.json.monthlySaved === 0 && me.json.badgeCount === 0);
+
+      const block = (accountStatus: string) => patch(`/admin/users/${me.json.id}/status`, modAuth, { accountStatus });
+      await block('BLOCKED');
+      check('akun diblokir langsung kehilangan akses', (await statusOf('/me', newAuth)) === 401);
+      await block('ACTIVE');
+      check('akun aktif lagi bisa dipakai', (await statusOf('/me', newAuth)) === 200);
+      await query('DELETE FROM admin_audit_logs WHERE entity_id = $1', [me.json.id]);
 
       const menuId = home.json.recommendedMenus[0].id;
       const assigned = await request(baseUrl, '/meal-plans/slots', {
