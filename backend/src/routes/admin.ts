@@ -19,9 +19,10 @@ router.use(['/settings', '/audit-logs'], requireRoles('SUPER_ADMIN'));
 // A1 — Overview
 router.get(
   '/overview',
-  asyncHandler(async (_req, res) => {
+  asyncHandler(async (req, res) => {
+    const limits = await getAppSettings();
     const [uCnt, recRev, repPen, propPen, warCnt, tickOpen, recentAudit, pubCnt, ingCnt] = await Promise.all([
-      query('SELECT COUNT(*)::int AS cnt FROM users'),
+      query("SELECT COUNT(*)::int AS cnt FROM users WHERE role IN ('USER','CREATOR')"),
       query("SELECT COUNT(*)::int AS cnt FROM recipes WHERE status = 'IN_REVIEW'"),
       query("SELECT COUNT(*)::int AS cnt FROM moderation_reports WHERE status = 'PENDING'"),
       query("SELECT COUNT(*)::int AS cnt FROM warung_proposals WHERE status = 'PENDING'"),
@@ -32,10 +33,16 @@ router.get(
       query('SELECT COUNT(*)::int AS cnt FROM ingredients'),
     ]);
 
-    const staleRes = await query(
-      `SELECT COUNT(*)::int AS cnt FROM warungs
-       WHERE last_price_survey_at < NOW() - INTERVAL '30 days'`
-    );
+    const [staleRes, overdueRes, activityRes] = await Promise.all([
+      query('SELECT COUNT(*)::int AS cnt FROM warungs WHERE last_price_survey_at < NOW() - make_interval(days => $1)', [limits.stale_price_days]),
+      query("SELECT COUNT(*)::int AS cnt FROM recipes WHERE status = 'IN_REVIEW' AND updated_at < NOW() - make_interval(hours => $1)", [limits.review_sla_hours]),
+      query(
+        `SELECT d::date::text AS date,
+                (SELECT COUNT(*)::int FROM expense_logs e WHERE e.spent_date = d::date) AS expenses,
+                (SELECT COUNT(*)::int FROM recipes r WHERE r.created_at::date = d::date) AS recipes
+         FROM generate_series(CURRENT_DATE - 6, CURRENT_DATE, INTERVAL '1 day') AS d ORDER BY d`
+      ),
+    ]);
 
     res.json({
       kpis: {
@@ -45,20 +52,14 @@ router.get(
         pendingReports: Number(repPen.rows[0].cnt),
         pendingWarungProposals: Number(propPen.rows[0].cnt),
         totalWarungs: Number(warCnt.rows[0].cnt),
+        overdueRecipes: Number(overdueRes.rows[0].cnt),
         stalePriceWarungs: Number(staleRes.rows[0].cnt),
         openTickets: Number(tickOpen.rows[0].cnt),
         totalIngredients: Number(ingCnt.rows[0].cnt),
       },
-      weeklyActivity: [
-        { day: 'Sen', recipes: 4, expenses: 18 },
-        { day: 'Sel', recipes: 6, expenses: 24 },
-        { day: 'Rab', recipes: 5, expenses: 22 },
-        { day: 'Kam', recipes: 8, expenses: 29 },
-        { day: 'Jum', recipes: 7, expenses: 31 },
-        { day: 'Sab', recipes: 9, expenses: 26 },
-        { day: 'Min', recipes: 5, expenses: 20 },
-      ],
-      recentAudit: recentAudit.rows,
+      limits: { reviewSlaHours: limits.review_sla_hours, stalePriceDays: limits.stale_price_days },
+      weeklyActivity: activityRes.rows,
+      recentAudit: req.user!.role === 'SUPER_ADMIN' ? recentAudit.rows : [],
     });
   })
 );
