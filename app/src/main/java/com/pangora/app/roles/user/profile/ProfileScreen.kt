@@ -1,5 +1,6 @@
 package com.pangora.app.roles.user.profile
 
+import com.pangora.app.core.model.TasteOptions
 import com.pangora.app.core.model.UserRole
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -172,7 +173,7 @@ fun ProfileScreen(
                     PangoraSettingsRow(
                         icon = PangoraIcons.Utensils,
                         title = "Preferensi makan",
-                        subtitle = profile.dietaryPreferences.joinToString(", ").ifBlank { "Tanpa pantangan" },
+                        subtitle = (profile.dietaryPreferences + (profile.allergies - TasteOptions.NO_ALLERGY).map { "alergi ${it.lowercase()}" }).joinToString(", ").ifBlank { "Tanpa pantangan" },
                         onClick = onPreferencesClick
                     )
                     HorizontalDivider(color = Neutral100, modifier = Modifier.padding(horizontal = PangoraSpace.Md))
