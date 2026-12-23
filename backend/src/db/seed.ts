@@ -663,7 +663,7 @@ async function seed() {
       await client.query(
         `INSERT INTO weekly_challenges (title, description, target_days, budget_cap_idr, reward_badge_code, is_active) VALUES
          ('7 hari makan sehat di bawah Rp150.000','Catat makanan sehatmu setiap hari tanpa melebihi Rp150.000 dalam seminggu.',7,150000,'JUARA_BUDGET',true),
-         ('Masak Sendiri 3x Seminggu','Hemat lebih banyak dengan memasak resep komunitas di kos.',3,75000,'KOKI_KOS',true)`
+         ('Masak Sendiri 3x Seminggu','Hemat lebih banyak dengan memasak resep komunitas di kos.',3,75000,'KOKI_KOS',false)`
       );
     }
 

@@ -706,12 +706,17 @@ router.get('/challenges', asyncHandler(async (_req, res) => {
   res.json({ challenges: cRes.rows });
 }));
 
+// Aplikasi hanya menampilkan satu tantangan, jadi yang lain dimatikan saat satu diaktifkan.
+async function deactivateOtherChallenges(id: string) {
+  await query('UPDATE weekly_challenges SET is_active = FALSE WHERE is_active AND id <> $1', [id]);
+}
+
 router.post('/challenges', asyncHandler(async (req, res) => {
   const body = z.object({
-    title: z.string().min(3),
-    description: z.string().default(''),
+    title: z.string().trim().min(3).max(80),
+    description: z.string().trim().max(300).default(''),
     targetDays: z.number().int().min(1).max(30).default(7),
-    budgetCapIdr: z.number().int().min(10000).default(150000),
+    budgetCapIdr: z.number().int().min(10000).max(10000000).default(150000),
     isActive: z.boolean().default(true),
   }).parse(req.body);
   const inserted = await query(
@@ -719,6 +724,15 @@ router.post('/challenges', asyncHandler(async (req, res) => {
      VALUES ($1,$2,$3,$4,$5) RETURNING *`,
     [body.title, body.description, body.targetDays, body.budgetCapIdr, body.isActive]
   );
+  if (body.isActive) await deactivateOtherChallenges(inserted.rows[0].id);
+  await logAdminAudit({
+    adminId: req.user!.sub,
+    adminName: req.user!.name,
+    action: 'CREATE_CHALLENGE',
+    entityType: 'CHALLENGE',
+    entityId: inserted.rows[0].id,
+    details: { title: body.title },
+  });
   res.status(201).json({ challenge: inserted.rows[0] });
 }));
 
@@ -728,6 +742,16 @@ router.patch('/challenges/:id', asyncHandler(async (req, res) => {
     'UPDATE weekly_challenges SET is_active = COALESCE($1, is_active) WHERE id = $2 RETURNING *',
     [isActive ?? null, req.params.id]
   );
+  if (updated.rowCount === 0) throw new HttpError(404, 'Tantangan tidak ditemukan.');
+  if (isActive) await deactivateOtherChallenges(req.params.id);
+  await logAdminAudit({
+    adminId: req.user!.sub,
+    adminName: req.user!.name,
+    action: 'UPDATE_CHALLENGE',
+    entityType: 'CHALLENGE',
+    entityId: req.params.id,
+    details: { title: updated.rows[0].title, isActive: updated.rows[0].is_active },
+  });
   res.json({ challenge: updated.rows[0] });
 }));
 
