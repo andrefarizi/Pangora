@@ -1,5 +1,11 @@
 package com.pangora.app.roles.user.search
 
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.rememberModalBottomSheetState
+import com.pangora.app.core.model.EatingMode
+import com.pangora.app.navigation.SearchFilter
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -35,27 +41,29 @@ import com.pangora.app.core.designsystem.theme.Primary700
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun FilterSortSheet(
+    current: SearchFilter,
     onDismiss: () -> Unit,
-    onApply: (String, String, String) -> Unit
+    onApply: (SearchFilter) -> Unit
 ) {
-    var sort by remember { mutableStateOf("Paling pas budget") }
-    var mode by remember { mutableStateOf("Semua") }
-    var maxPrice by remember { mutableStateOf("≤ Rp15rb") }
+    var draft by remember { mutableStateOf(current) }
 
-    val sortOptions = listOf("Paling pas budget", "Termurah", "Terdekat", "Rating tertinggi")
-    val modeOptions = listOf("Semua", "Beli Jadi", "Masak Sendiri")
-    val priceOptions = listOf("≤ Rp10rb", "≤ Rp15rb", "≤ Rp25rb", "Semua harga")
+    val sortOptions = listOf(SearchFilter.SORT_DEFAULT, "Termurah", "Terdekat", "Rating tertinggi")
+    val modeOptions = listOf(EatingMode.ALL, EatingMode.BUY, EatingMode.COOK)
+    val priceOptions = listOf("≤ Rp10rb" to 10_000, "≤ Rp15rb" to 15_000, "≤ Rp25rb" to 25_000, "Semua harga" to null)
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = Neutral0,
         shape = PangoraRadius.ShapeXl
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .navigationBarsPadding()
                 .padding(horizontal = PangoraSpace.Lg)
-                .padding(bottom = PangoraSpace.Xl),
+                .padding(bottom = PangoraSpace.Lg),
             verticalArrangement = Arrangement.spacedBy(PangoraSpace.Md)
         ) {
             Row(
@@ -68,11 +76,7 @@ fun FilterSortSheet(
                     text = "Reset",
                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                     color = Primary700,
-                    modifier = Modifier.clickable {
-                        sort = "Paling pas budget"
-                        mode = "Semua"
-                        maxPrice = "≤ Rp15rb"
-                    }
+                    modifier = Modifier.clickable { draft = SearchFilter() }
                 )
             }
 
@@ -80,7 +84,7 @@ fun FilterSortSheet(
                 Text("Urutkan", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = Neutral900)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     sortOptions.forEach { opt ->
-                        PangoraChip(opt, selected = sort == opt, onClick = { sort = opt })
+                        PangoraChip(opt, selected = draft.sort == opt, onClick = { draft = draft.copy(sort = opt) })
                     }
                 }
             }
@@ -89,7 +93,7 @@ fun FilterSortSheet(
                 Text("Mode makan", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = Neutral900)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     modeOptions.forEach { opt ->
-                        PangoraChip(opt, selected = mode == opt, onClick = { mode = opt })
+                        PangoraChip(opt.label, selected = draft.mode == opt, onClick = { draft = draft.copy(mode = opt) })
                     }
                 }
             }
@@ -97,8 +101,8 @@ fun FilterSortSheet(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Rentang harga", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = Neutral900)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    priceOptions.forEach { opt ->
-                        PangoraChip(opt, selected = maxPrice == opt, onClick = { maxPrice = opt })
+                    priceOptions.forEach { (label, limit) ->
+                        PangoraChip(label, selected = draft.maxPrice == limit, onClick = { draft = draft.copy(maxPrice = limit) })
                     }
                 }
             }
@@ -106,7 +110,7 @@ fun FilterSortSheet(
             Spacer(Modifier.height(4.dp))
             PangoraPrimaryButton(
                 text = "Terapkan Filter",
-                onClick = { onApply(sort, mode, maxPrice) }
+                onClick = { onApply(draft) }
             )
         }
     }

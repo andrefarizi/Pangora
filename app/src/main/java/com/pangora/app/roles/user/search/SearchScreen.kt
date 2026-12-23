@@ -1,5 +1,7 @@
 package com.pangora.app.roles.user.search
 
+import com.pangora.app.core.designsystem.components.PangoraPrimaryButton
+import com.pangora.app.core.model.MenuItem
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -54,14 +56,16 @@ import com.pangora.app.core.designsystem.theme.SemanticInfoSoft
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SearchScreen(
+    recent: List<String>,
+    menus: List<MenuItem>,
+    onRecentChange: (List<String>) -> Unit,
     onBackClick: () -> Unit,
     onSearchSubmit: (String) -> Unit,
     onFilterClick: () -> Unit
 ) {
     var query by remember { mutableStateOf("") }
-    val recent = remember {
-        mutableStateListOf("ayam bakar", "nasi goreng telur", "menu di bawah 10rb")
-    }
+    val submit = { if (query.isNotBlank()) onSearchSubmit(query.trim()) }
+    fun countFor(term: String) = "${menus.count { it.matchesSearch(term) }} menu"
     val popular = listOf("Ayam geprek", "Nasi goreng", "Bubur ayam", "Mie ayam", "Gado-gado", "Soto")
 
     Column(
@@ -77,7 +81,7 @@ fun SearchScreen(
             onQueryChange = { query = it },
             placeholder = "Cari menu, bahan, atau warung",
             onFilterClick = onFilterClick,
-            onSearch = { onSearchSubmit(query.ifBlank { "ayam bakar" }) },
+            onSearch = submit,
             modifier = Modifier.padding(horizontal = PangoraSpace.Md)
         )
 
@@ -104,7 +108,7 @@ fun SearchScreen(
                                 color = Primary700,
                                 modifier = Modifier
                                     .clip(PangoraRadius.ShapePill)
-                                    .clickable { recent.clear() }
+                                    .clickable { onRecentChange(emptyList()) }
                                     .padding(horizontal = 8.dp, vertical = 4.dp)
                             )
                         }
@@ -114,7 +118,7 @@ fun SearchScreen(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(modifier = Modifier.padding(horizontal = PangoraSpace.Md)) {
-                                recent.toList().forEachIndexed { idx, term ->
+                                recent.forEachIndexed { idx, term ->
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -135,7 +139,7 @@ fun SearchScreen(
                                             contentDescription = "Hapus",
                                             tint = Neutral500,
                                             size = 16.dp,
-                                            modifier = Modifier.clickable { recent.remove(term) }
+                                            modifier = Modifier.clickable { onRecentChange(recent - term) }
                                         )
                                     }
                                     if (idx < recent.lastIndex) {
@@ -145,6 +149,12 @@ fun SearchScreen(
                             }
                         }
                     }
+                }
+            }
+
+            if (query.isNotBlank()) {
+                item {
+                    PangoraPrimaryButton(text = "Cari \"${query.trim()}\"", onClick = submit)
                 }
             }
 
@@ -186,25 +196,25 @@ fun SearchScreen(
                     Row(horizontalArrangement = Arrangement.spacedBy(PangoraSpace.Sm)) {
                         PangoraCollectionCard(
                             title = "Di bawah\nRp10rb",
-                            subtitle = "48 menu",
+                            subtitle = countFor(SEARCH_UNDER_10K),
                             imageRes = R.drawable.img_cari_under10k,
                             backgroundColor = Primary100,
-                            onClick = { onSearchSubmit("Hemat") },
+                            onClick = { onSearchSubmit(SEARCH_UNDER_10K) },
                             modifier = Modifier.weight(1f)
                         )
                         PangoraCollectionCard(
                             title = "Tinggi\nProtein",
-                            subtitle = "27 menu",
+                            subtitle = countFor("Tinggi Protein"),
                             imageRes = R.drawable.img_cari_protein,
                             backgroundColor = Secondary100,
-                            onClick = { onSearchSubmit("Protein") },
+                            onClick = { onSearchSubmit("Tinggi Protein") },
                             modifier = Modifier.weight(1f)
                         )
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(PangoraSpace.Sm)) {
                         PangoraCollectionCard(
                             title = "Tanpa\nMasak",
-                            subtitle = "18 menu",
+                            subtitle = countFor("Tanpa Masak"),
                             imageRes = R.drawable.img_cari_no_cook,
                             backgroundColor = Accent100,
                             onClick = { onSearchSubmit("Tanpa Masak") },
@@ -212,7 +222,7 @@ fun SearchScreen(
                         )
                         PangoraCollectionCard(
                             title = "Sarapan\nCepat",
-                            subtitle = "22 menu",
+                            subtitle = countFor("Sarapan"),
                             imageRes = R.drawable.img_cari_breakfast,
                             backgroundColor = SemanticInfoSoft,
                             onClick = { onSearchSubmit("Sarapan") },

@@ -1,5 +1,12 @@
 package com.pangora.app.roles.user.search
 
+import com.pangora.app.core.designsystem.components.PangoraOutlinedButton
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.pangora.app.core.util.matchesAllWords
+import com.pangora.app.core.util.formatDistance
+import com.pangora.app.navigation.SearchFilter
+import com.pangora.app.core.model.EatingMode
+import com.pangora.app.core.model.RecipeItem
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -59,35 +66,38 @@ import com.pangora.app.core.model.MenuItem
 fun SearchResultsScreen(
     initialQuery: String,
     menus: List<MenuItem>,
+    recipes: List<RecipeItem>,
+    filter: SearchFilter,
+    remainingBudget: Int,
+    onSearch: (String) -> Unit,
+    onResetFilter: () -> Unit,
+    onRecipesClick: () -> Unit,
     onBackClick: () -> Unit,
     onFilterClick: () -> Unit,
     onMenuClick: (String) -> Unit
 ) {
-    var query by remember(initialQuery) { mutableStateOf(initialQuery) }
-    var activeFilter by remember { mutableStateOf("Semua") }
+    var query by rememberSaveable(initialQuery) { mutableStateOf(initialQuery) }
+    var activeFilter by rememberSaveable { mutableStateOf("Semua") }
     val filters = listOf("Semua", "≤ Rp10rb", "Tinggi Protein", "Terdekat", "Rating 4.7+")
 
-    val results = remember(query, activeFilter, menus) {
+    val results = remember(query, activeFilter, menus.toList(), filter, remainingBudget) {
         menus.filter { menu ->
-            val q = query.trim().lowercase()
-            val matchesQuery = q.isBlank() ||
-                q == "semua" ||
-                q == "hemat" && menu.price <= 12_000 ||
-                q == "protein" && menu.proteinG >= 18 ||
-                menu.title.lowercase().contains(q) ||
-                menu.category.lowercase().contains(q) ||
-                menu.warungName.lowercase().contains(q) ||
-                menu.tags.any { it.lowercase().contains(q) }
             val matchesChip = when (activeFilter) {
                 "≤ Rp10rb" -> menu.price <= 10_000
                 "Tinggi Protein" -> menu.proteinG >= 20
-                "Terdekat" -> menu.distanceMeters <= 300
+                "Terdekat" -> menu.distanceMeters <= 500
                 "Rating 4.7+" -> menu.rating >= 4.7
                 else -> true
             }
-            matchesQuery && matchesChip
-        }
+            menu.matchesSearch(query) && matchesChip
+        }.applyFilter(filter, remainingBudget)
     }
+    val isCooking = filter.mode == EatingMode.COOK
+    val filterSummary = listOfNotNull(
+        filter.sort,
+        filter.mode.label.takeIf { filter.mode != EatingMode.ALL },
+        filter.maxPrice?.let { "≤ ${formatRupiah(it)}" }
+    ).joinToString(" · ")
 
     Column(
         modifier = Modifier
@@ -113,6 +123,7 @@ fun SearchResultsScreen(
                 onQueryChange = { query = it },
                 placeholder = "Cari menu atau warung",
                 onFilterClick = onFilterClick,
+                onSearch = { onSearch(query) },
                 modifier = Modifier.weight(1f)
             )
         }
@@ -154,7 +165,7 @@ fun SearchResultsScreen(
                             PangoraIcon(PangoraIcons.SearchX, contentDescription = null, tint = Neutral900, size = 36.dp)
                         }
                         Spacer(Modifier.height(PangoraSpace.Sm))
-                        Text("Belum ketemu menu \"$query\"", style = MaterialTheme.typography.titleLarge, color = Neutral900, textAlign = TextAlign.Center)
+                        Text(if (query.isBlank()) "Belum ada menu yang cocok dengan filter" else "Belum ketemu menu \"$query\"", style = MaterialTheme.typography.titleLarge, color = Neutral900, textAlign = TextAlign.Center)
                         Text("Tenang, kamu bisa coba beberapa langkah ini.", style = MaterialTheme.typography.bodySmall, color = Neutral500, textAlign = TextAlign.Center)
                     }
                 }
@@ -165,16 +176,22 @@ fun SearchResultsScreen(
                             verticalArrangement = Arrangement.spacedBy(PangoraSpace.Sm)
                         ) {
                             Text("Coba langkah ini", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = Neutral900)
-                            TipLine("Pakai kata yang lebih umum", "Misalnya “rendang” atau “daging”")
-                            TipLine("Longgarkan filter harga", "Sekarang ≤ Rp15.000, coba ≤ Rp25.000")
-                            TipLine("Masak sendiri", "Ada 2 resep rendang hemat di tab Resep")
+                            if (query.isNotBlank()) TipLine("Pakai kata yang lebih umum", "Misalnya “ayam” atau “sayur”")
+                            if (activeFilter != "Semua") TipLine("Matikan filter $activeFilter", "Pilih “Semua” di atas untuk melihat semua menu")
+                            if (filter != SearchFilter()) TipLine("Longgarkan filter", "Sekarang: $filterSummary")
+                            val recipeCount = recipes.count { matchesAllWords(query, it.title, it.description, it.category) }
+                            if (recipeCount > 0) TipLine("Masak sendiri", "Ada $recipeCount resep yang cocok di tab Resep")
                         }
                     }
                 }
                 item {
-                    Text("Mirip & sesuai budget", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = Neutral900)
+                    if (filter != SearchFilter()) PangoraOutlinedButton(text = "Reset Filter", onClick = onResetFilter)
+                    else PangoraOutlinedButton(text = "Lihat Resep", onClick = onRecipesClick)
                 }
-                items(menus.take(3), key = { it.id }) { menu ->
+                item {
+                    Text("Sesuai sisa budgetmu", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = Neutral900)
+                }
+                items(menus.applyFilter(SearchFilter(), remainingBudget).take(3), key = { it.id }) { menu ->
                     PangoraMenuCard(
                         title = menu.title,
                         priceFormatted = formatRupiah(menu.price, approx = true),
@@ -193,7 +210,7 @@ fun SearchResultsScreen(
             ) {
                 item {
                     Text(
-                        "${results.size} menu ditemukan",
+                        if (filter == SearchFilter()) "${results.size} menu ditemukan" else "${results.size} menu ditemukan · $filterSummary",
                         style = MaterialTheme.typography.bodySmall,
                         color = Neutral500
                     )
@@ -201,8 +218,9 @@ fun SearchResultsScreen(
                 items(results, key = { it.id }) { menu ->
                     PangoraMenuCard(
                         title = menu.title,
-                        priceFormatted = formatRupiah(menu.price, approx = true),
-                        metaText = "${menu.warungName} · ${menu.distanceMeters} m · ${menu.calories} kkal",
+                        priceFormatted = formatRupiah(if (isCooking) menu.cookCost else menu.price, approx = true),
+                        metaText = if (isCooking) "Masak sendiri · ${menu.prepMinutes} mnt · ${menu.calories} kkal"
+                        else "${menu.warungName} · ${formatDistance(menu.distanceMeters)} · ${menu.calories} kkal",
                         badgeText = menu.badgeLabel,
                         badgeTone = if (menu.isHemat) BadgeTone.Yellow else BadgeTone.Green,
                         imageRes = menu.imageRes,
