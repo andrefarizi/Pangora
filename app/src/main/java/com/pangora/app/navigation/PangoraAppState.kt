@@ -241,6 +241,7 @@ class PangoraAppState(
             refreshCatalog()
             if (hasValidSession() && !isSetupPending) {
                 launch { refreshProfile() }
+            if (hasValidSession() && isSetupPending) restoreSetupIdentity()
                 launch {
                     syncPendingExpenses()
                     refreshExpenses()
@@ -257,6 +258,14 @@ class PangoraAppState(
 
     private suspend fun restoreCache() {
         decode<HomeResponseDto>(db.getCache(CACHE_HOME))?.let { applyHome(it) }
+    /** Pengaturan awal yang dilanjutkan hanya memuat nama, supaya pilihan yang sedang diisi tidak tertimpa. */
+    private suspend fun restoreSetupIdentity() {
+        if (profile.name.isNotBlank()) return
+        (safeApiCall { api.getMe() } as? ApiResult.Success)?.let {
+            profile = profile.copy(name = it.data.name, email = it.data.email)
+        }
+    }
+
         decode<RecipeFeedResponseDto>(db.getCache(CACHE_FEED))?.let { applyFeed(it) }
         decode<FullProfileDto>(db.getCache(CACHE_PROFILE))?.let {
             applyProfile(it)
