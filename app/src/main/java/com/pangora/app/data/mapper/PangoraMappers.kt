@@ -89,7 +89,7 @@ fun MenuDto.toDomain(): MenuItem = MenuItem(
     carbsG = carbsG,
     fatG = fatG,
     fiberG = fiberG,
-    rating = rating,
+    rating = roundRating(rating),
     reviewCount = reviewCount,
     distanceMeters = distanceMeters,
     prepMinutes = prepMinutes,
@@ -107,7 +107,7 @@ fun MenuDto.toDomain(): MenuItem = MenuItem(
 fun WarungDto.toDomain(): WarungItem = WarungItem(
     id = id,
     name = name,
-    rating = rating,
+    rating = roundRating(rating),
     reviewCount = reviewCount,
     distanceMeters = distanceMeters,
     walkMinutes = walkMinutes,
@@ -182,7 +182,7 @@ fun RecipeDto.toDomain(): RecipeItem = RecipeItem(
     savingsVsBuy = savingsVsBuy,
     difficulty = difficulty,
     portions = portions,
-    rating = rating,
+    rating = roundRating(rating),
     reviewCount = reviewCount,
     recookCount = recookCount,
     commentCount = commentCount,
@@ -305,3 +305,6 @@ fun CreatorKpisDto.toDomain(): CreatorStats =
 
 fun CreatorActivityDto.toDomain(): CreatorActivityEntry =
     CreatorActivityEntry(id, title, description, timeAgo, isUnread, isRecook)
+
+/** Rata-rata ulasan ditampilkan satu angka di belakang koma. */
+private fun roundRating(value: Double): Double = kotlin.math.round(value * 10) / 10
