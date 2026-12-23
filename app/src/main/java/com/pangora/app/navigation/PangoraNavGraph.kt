@@ -755,7 +755,8 @@ fun PangoraApp() {
             composable(PangoraRoutes.SCAN_GUIDE) {
                 ScanGuideScreen(
                     onBackClick = { navController.popBackStack() },
-                    onCameraAllowed = { navController.navigate(PangoraRoutes.SCAN_CAMERA) }
+                    onCameraAllowed = { navController.navigate(PangoraRoutes.SCAN_CAMERA) },
+                    onAddManualClick = { navController.navigate(PangoraRoutes.REVIEW_INGREDIENTS) }
                 )
             }
             composable(PangoraRoutes.SCAN_CAMERA) {

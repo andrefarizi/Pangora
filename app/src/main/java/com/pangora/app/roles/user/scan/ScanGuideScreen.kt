@@ -1,5 +1,6 @@
 package com.pangora.app.roles.user.scan
 
+import com.pangora.app.core.designsystem.components.PangoraTextButton
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -55,7 +56,8 @@ import com.pangora.app.core.designsystem.theme.Primary700
 @Composable
 fun ScanGuideScreen(
     onBackClick: () -> Unit,
-    onCameraAllowed: () -> Unit
+    onCameraAllowed: () -> Unit,
+    onAddManualClick: () -> Unit
 ) {
     var showPermissionDialog by remember { mutableStateOf(false) }
 
@@ -105,12 +107,16 @@ fun ScanGuideScreen(
             ScanTipCard("3", "Jarak sekitar 30 cm", "Pastikan semua bahan masuk ke bingkai hijau, lalu tahan 2 detik.")
             Spacer(Modifier.height(PangoraSpace.Md))
         }
-        Box(modifier = Modifier.padding(PangoraSpace.Lg)) {
+        Column(
+            modifier = Modifier.padding(horizontal = PangoraSpace.Lg, vertical = PangoraSpace.Md),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
             PangoraPrimaryButton(
                 text = "Mulai Scan",
                 leadingIcon = PangoraIcons.Camera,
                 onClick = { showPermissionDialog = true }
             )
+            PangoraTextButton(text = "Tulis bahan tanpa kamera", onClick = onAddManualClick)
         }
     }
 
