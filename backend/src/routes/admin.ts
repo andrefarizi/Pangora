@@ -635,6 +635,9 @@ router.delete(
 );
 
 // A8 — Banners & Challenges
+// Halaman aplikasi yang boleh dibuka dari banner Beranda.
+const BANNER_ROUTES = ['user/recipes', 'user/search', 'user/scan_guide', 'user/achievements', 'user/budget_monitor', 'user/meal_plan', 'user/warung_map'] as const;
+
 router.get('/banners', asyncHandler(async (_req, res) => {
   const bRes = await query('SELECT * FROM home_banners ORDER BY sort_order ASC, created_at DESC');
   res.json({ banners: bRes.rows });
@@ -642,11 +645,11 @@ router.get('/banners', asyncHandler(async (_req, res) => {
 
 router.post('/banners', asyncHandler(async (req, res) => {
   const body = z.object({
-    title: z.string().min(2),
-    subtitle: z.string().default(''),
-    ctaLabel: z.string().default('Lihat'),
-    targetRoute: z.string().default('user/recipes'),
-    bgColorHex: z.string().default('#0A835D'),
+    title: z.string().trim().min(2).max(60),
+    subtitle: z.string().trim().max(120).default(''),
+    ctaLabel: z.string().trim().min(2).max(20).default('Lihat'),
+    targetRoute: z.enum(BANNER_ROUTES).default('user/recipes'),
+    bgColorHex: z.string().regex(/^#[0-9A-Fa-f]{6}$/).default('#0A835D'),
     isActive: z.boolean().default(true),
   }).parse(req.body);
   const inserted = await query(
@@ -654,6 +657,14 @@ router.post('/banners', asyncHandler(async (req, res) => {
      VALUES ($1,$2,$3,$4,$5,$6) RETURNING *`,
     [body.title, body.subtitle, body.ctaLabel, body.targetRoute, body.bgColorHex, body.isActive]
   );
+  await logAdminAudit({
+    adminId: req.user!.sub,
+    adminName: req.user!.name,
+    action: 'CREATE_BANNER',
+    entityType: 'BANNER',
+    entityId: inserted.rows[0].id,
+    details: { title: body.title },
+  });
   res.status(201).json({ banner: inserted.rows[0] });
 }));
 
@@ -665,11 +676,28 @@ router.patch('/banners/:id', asyncHandler(async (req, res) => {
     [isActive ?? null, title ?? null, req.params.id]
   );
   if (updated.rowCount === 0) throw new HttpError(404, 'Banner tidak ditemukan.');
+  await logAdminAudit({
+    adminId: req.user!.sub,
+    adminName: req.user!.name,
+    action: 'UPDATE_BANNER',
+    entityType: 'BANNER',
+    entityId: req.params.id,
+    details: { title: updated.rows[0].title, isActive: updated.rows[0].is_active },
+  });
   res.json({ banner: updated.rows[0] });
 }));
 
 router.delete('/banners/:id', asyncHandler(async (req, res) => {
-  await query('DELETE FROM home_banners WHERE id = $1', [req.params.id]);
+  const removed = await query('DELETE FROM home_banners WHERE id = $1 RETURNING title', [req.params.id]);
+  if (removed.rowCount === 0) throw new HttpError(404, 'Banner tidak ditemukan.');
+  await logAdminAudit({
+    adminId: req.user!.sub,
+    adminName: req.user!.name,
+    action: 'DELETE_BANNER',
+    entityType: 'BANNER',
+    entityId: req.params.id,
+    details: { title: removed.rows[0].title },
+  });
   res.json({ message: 'Banner dihapus.' });
 }));
 
