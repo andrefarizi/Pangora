@@ -22,6 +22,26 @@ const registerSchema = z.object({
   password: z.string().min(8).max(128),
 });
 
+const MAX_CODE_ATTEMPTS = 5;
+const CODE_LOCK_MS = 15 * 60 * 1000;
+const failedCodes = new Map<string, { count: number; until: number }>();
+
+/** Kode hanya 4 digit, jadi percobaan salah dibatasi supaya tidak bisa ditebak. */
+function assertCodeAttemptsLeft(email: string) {
+  const entry = failedCodes.get(email);
+  if (!entry) return;
+  if (entry.until < Date.now()) {
+    failedCodes.delete(email);
+  } else if (entry.count >= MAX_CODE_ATTEMPTS) {
+    throw new HttpError(429, 'Terlalu banyak percobaan. Coba lagi dalam 15 menit.');
+  }
+}
+
+function registerFailedCode(email: string) {
+  const count = (failedCodes.get(email)?.count ?? 0) + 1;
+  failedCodes.set(email, { count, until: Date.now() + CODE_LOCK_MS });
+}
+
 const verifyOtpSchema = z.object({
   email: z.string().email(),
   code: z.string().min(4).max(6),
@@ -130,15 +150,17 @@ router.post(
   asyncHandler(async (req, res) => {
     const body = verifyOtpSchema.parse(req.body);
     const email = body.email.toLowerCase().trim();
+    assertCodeAttemptsLeft(email);
     const codeHash = sha256(body.code.trim());
 
     const otpRes = await query(
       `SELECT id FROM otp_codes
-       WHERE email = $1 AND code_hash = $2 AND consumed_at IS NULL AND expires_at > NOW()
+       WHERE email = $1 AND code_hash = $2 AND purpose = 'VERIFY_EMAIL' AND consumed_at IS NULL AND expires_at > NOW()
        ORDER BY created_at DESC LIMIT 1`,
       [email, codeHash]
     );
     if (otpRes.rowCount === 0) {
+      registerFailedCode(email);
       throw new HttpError(400, 'Kode OTP tidak valid atau sudah kedaluwarsa.');
     }
 
@@ -226,11 +248,53 @@ router.post(
   '/forgot-password',
   asyncHandler(async (req, res) => {
     const email = z.string().email().parse(req.body?.email).toLowerCase().trim();
-    const otp = await createOtp(email, 'RESET_PASSWORD');
+    const userRes = await query('SELECT 1 FROM users WHERE email = $1', [email]);
+    const otp = userRes.rowCount ? await createOtp(email, 'RESET_PASSWORD') : null;
     res.json({
-      message: 'Jika email terdaftar, tautan dan kode reset kata sandi telah dikirim.',
-      ...(env.NODE_ENV !== 'production' ? { devOtp: otp } : {}),
+      message: 'Jika email terdaftar, kode reset kata sandi telah dikirim.',
+      ...(otp && env.NODE_ENV !== 'production' ? { devOtp: otp } : {}),
     });
+  })
+);
+
+router.post(
+  '/reset-password',
+  asyncHandler(async (req, res) => {
+    const body = z
+      .object({
+        email: z.string().email(),
+        code: z.string().min(4).max(6),
+        newPassword: z.string().min(8).max(128),
+      })
+      .parse(req.body);
+    const email = body.email.toLowerCase().trim();
+    assertCodeAttemptsLeft(email);
+
+    const otpRes = await query<{ id: string }>(
+      `UPDATE otp_codes SET consumed_at = NOW()
+       WHERE id = (
+         SELECT id FROM otp_codes
+         WHERE email = $1 AND code_hash = $2 AND purpose = 'RESET_PASSWORD' AND consumed_at IS NULL AND expires_at > NOW()
+         ORDER BY created_at DESC LIMIT 1
+       )
+       RETURNING id`,
+      [email, sha256(body.code.trim())]
+    );
+    if (otpRes.rowCount === 0) {
+      registerFailedCode(email);
+      throw new HttpError(400, 'Kode reset tidak valid atau sudah kedaluwarsa.');
+    }
+    failedCodes.delete(email);
+
+    const passwordHash = await bcrypt.hash(body.newPassword, 10);
+    const updated = await query<{ id: string }>(
+      'UPDATE users SET password_hash = $1, updated_at = NOW() WHERE email = $2 RETURNING id',
+      [passwordHash, email]
+    );
+    if (updated.rowCount === 0) throw new HttpError(404, 'Akun tidak ditemukan.');
+    // Sesi lama dicabut supaya pemegang kata sandi lama tidak tetap masuk.
+    await query('UPDATE refresh_tokens SET revoked_at = NOW() WHERE user_id = $1 AND revoked_at IS NULL', [updated.rows[0].id]);
+    res.json({ message: 'Kata sandi berhasil diganti. Silakan masuk.' });
   })
 );
 
