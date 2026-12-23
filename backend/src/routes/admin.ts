@@ -802,14 +802,33 @@ router.get('/tickets', asyncHandler(async (_req, res) => {
 router.patch('/tickets/:id', asyncHandler(async (req, res) => {
   const body = z.object({
     status: z.enum(['OPEN', 'IN_PROGRESS', 'RESOLVED']),
-    adminReply: z.string().max(1000).optional(),
+    adminReply: z.string().trim().max(1000).optional(),
   }).parse(req.body);
+  if (body.status === 'RESOLVED' && !body.adminReply) {
+    throw new HttpError(400, 'Tulis balasan untuk pengguna sebelum menyelesaikan tiket.');
+  }
   const updated = await query(
     `UPDATE support_tickets SET status = $1, admin_reply = COALESCE($2, admin_reply), updated_at = NOW()
-     WHERE id = $3 RETURNING *`,
-    [body.status, body.adminReply ?? null, req.params.id]
+     WHERE id = $3 AND status <> 'RESOLVED' RETURNING *`,
+    [body.status, body.adminReply || null, req.params.id]
   );
-  if (updated.rowCount === 0) throw new HttpError(404, 'Tiket tidak ditemukan.');
+  if (updated.rowCount === 0) throw new HttpError(409, 'Tiket ini tidak ditemukan atau sudah selesai.');
+  const ticket = updated.rows[0];
+  if (body.adminReply && ticket.user_id) {
+    await query(
+      `INSERT INTO notifications (user_id, group_label, type, title, body, is_unread)
+       VALUES ($1,'Hari ini','system',$2,$3,true)`,
+      [ticket.user_id, `Balasan tiket: ${ticket.subject}`, body.adminReply]
+    );
+  }
+  await logAdminAudit({
+    adminId: req.user!.sub,
+    adminName: req.user!.name,
+    action: `TICKET_${body.status}`,
+    entityType: 'TICKET',
+    entityId: ticket.id,
+    details: { subject: ticket.subject, reply: body.adminReply || null },
+  });
   res.json({ ticket: updated.rows[0] });
 }));
 
