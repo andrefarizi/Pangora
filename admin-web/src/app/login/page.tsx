@@ -1,16 +1,21 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Leaf, ArrowRight, Lock, Mail } from 'lucide-react';
-import { apiFetch, saveAdminSession } from '@/lib/api';
+import { apiFetch, getAdminToken, saveAdminSession } from '@/lib/api';
 
 export default function AdminLoginPage() {
   const router = useRouter();
-  const [email, setEmail] = useState('admin@pangora.id');
-  const [password, setPassword] = useState('admin123');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (getAdminToken()) router.replace('/');
+    else if (window.location.search.includes('berakhir=1')) setError('Sesimu berakhir. Silakan masuk lagi.');
+  }, [router]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -19,15 +24,15 @@ export default function AdminLoginPage() {
     try {
       const res = await apiFetch('/auth/login', {
         method: 'POST',
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ email: email.trim(), password }),
       });
       const role = res.user?.role;
       if (!['MODERATOR', 'DATA_ADMIN', 'SUPER_ADMIN'].includes(role)) {
-        setError('Akun ini tidak memiliki akses Admin Panel.');
-        setLoading(false);
+        setError('Akun ini tidak punya akses ke panel admin.');
         return;
       }
-      saveAdminSession(res.accessToken, {
+      saveAdminSession(res, {
+        id: res.user.id,
         name: res.user.fullName,
         email: res.user.email,
         role,
@@ -49,17 +54,19 @@ export default function AdminLoginPage() {
           </div>
           <div>
             <h1 className="text-xl font-bold">Pangora Admin</h1>
-            <p className="text-xs text-[#64746B]">Layar A0 · Masuk Panel Moderator</p>
+            <p className="text-xs text-[#64746B]">Masuk untuk mengelola Pangora</p>
           </div>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-xs font-semibold text-[#3A4640] mb-1.5">Email Admin</label>
+            <label htmlFor="email" className="block text-xs font-semibold text-[#3A4640] mb-1.5">Email</label>
             <div className="relative">
               <Mail className="w-4 h-4 text-[#87948D] absolute left-3.5 top-3.5" />
               <input
                 type="email"
+                id="email"
+                autoComplete="username"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required
@@ -69,11 +76,13 @@ export default function AdminLoginPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-[#3A4640] mb-1.5">Kata Sandi</label>
+            <label htmlFor="password" className="block text-xs font-semibold text-[#3A4640] mb-1.5">Kata Sandi</label>
             <div className="relative">
               <Lock className="w-4 h-4 text-[#87948D] absolute left-3.5 top-3.5" />
               <input
                 type="password"
+                id="password"
+                autoComplete="current-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
@@ -83,7 +92,7 @@ export default function AdminLoginPage() {
           </div>
 
           {error && (
-            <div className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-xl px-3 py-2">
+            <div role="alert" className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-xl px-3 py-2">
               {error}
             </div>
           )}
@@ -97,13 +106,6 @@ export default function AdminLoginPage() {
             <ArrowRight className="w-4 h-4" />
           </button>
         </form>
-
-        <div className="mt-6 pt-5 border-t border-[#ECEFED] text-[11px] text-[#64746B] space-y-1">
-          <div className="font-semibold text-[#3A4640]">Akun demo lokal:</div>
-          <div>Super Admin: <code className="bg-[#F3F5F4] px-1 rounded">admin@pangora.id</code> / <code className="bg-[#F3F5F4] px-1 rounded">admin123</code></div>
-          <div>Moderator: <code className="bg-[#F3F5F4] px-1 rounded">mod@pangora.id</code> / <code className="bg-[#F3F5F4] px-1 rounded">mod123</code></div>
-          <div>Data & Gizi: <code className="bg-[#F3F5F4] px-1 rounded">data@pangora.id</code> / <code className="bg-[#F3F5F4] px-1 rounded">data123</code></div>
-        </div>
       </div>
     </div>
   );
