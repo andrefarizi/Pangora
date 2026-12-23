@@ -1,5 +1,6 @@
 package com.pangora.app.roles.user.home
 
+import com.pangora.app.core.util.rememberLocationPermissionRequest
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -45,9 +46,10 @@ fun LocationPickerSheet(
     addresses: List<SavedAddress>,
     activeAddressLabel: String,
     onSelectAddress: (SavedAddress) -> Unit,
-    onUseCurrentGps: () -> Unit,
+    onUseCurrentGps: (granted: Boolean) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val requestGps = rememberLocationPermissionRequest(onUseCurrentGps)
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         containerColor = Neutral0,
@@ -73,7 +75,7 @@ fun LocationPickerSheet(
             Spacer(Modifier.height(4.dp))
 
             addresses.forEach { addr ->
-                val selected = addr.title == activeAddressLabel
+                val selected = addr.isSelected || addr.title == activeAddressLabel
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -134,7 +136,7 @@ fun LocationPickerSheet(
             PangoraOutlinedButton(
                 text = "Gunakan Lokasi Saat Ini (GPS)",
                 leadingIcon = PangoraIcons.LocateFixed,
-                onClick = onUseCurrentGps
+                onClick = requestGps
             )
         }
     }

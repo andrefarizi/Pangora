@@ -1,5 +1,11 @@
 package com.pangora.app.roles.user.home
 
+import com.pangora.app.core.util.formatDistance
+import com.pangora.app.roles.user.search.applyFilter
+import com.pangora.app.navigation.SearchFilter
+import com.pangora.app.navigation.PangoraAppState
+import com.pangora.app.core.model.MealSlotType
+import com.pangora.app.core.model.ChallengeProgress
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -96,6 +102,8 @@ fun HomeScreen(
     warungs: List<WarungItem>,
     recipes: List<RecipeItem>,
     bookmarkedRecipeIds: Set<String>,
+    followedCreatorIds: Set<String>,
+    challenge: ChallengeProgress?,
     showTourStep: Int?,
     onTourNext: () -> Unit,
     onTourSkip: () -> Unit,
@@ -118,9 +126,10 @@ fun HomeScreen(
     onChallengeDetailClick: () -> Unit,
     onProfileClick: () -> Unit
 ) {
-    var selectedCategory by remember { mutableStateOf("hemat") }
-    val remaining = (dailyBudget - spentToday).coerceAtLeast(0)
-    val progress = if (dailyBudget > 0) spentToday.toFloat() / dailyBudget.toFloat() else 0f
+    var selectedCategory by remember { mutableStateOf("") }
+    val remaining = dailyBudget - spentToday
+    val recommended = remember(menus.toList(), remaining) { menus.applyFilter(SearchFilter(), remaining) }
+    val progress = if (dailyBudget > 0) (spentToday.toFloat() / dailyBudget).coerceAtMost(1f) else 0f
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
     Box(modifier = Modifier.fillMaxSize().background(Neutral50)) {
@@ -207,7 +216,8 @@ fun HomeScreen(
             // Green Budget Hero Card
             item {
                 PangoraBudgetHeroCard(
-                    remainingFormatted = formatRupiah(remaining),
+                    title = if (remaining < 0) "Melebihi budget hari ini" else "Sisa budget hari ini",
+                    remainingFormatted = formatRupiah(kotlin.math.abs(remaining)),
                     dailyTargetFormatted = formatRupiah(dailyBudget),
                     usedFormatted = formatRupiah(spentToday),
                     mealsLoggedText = "$mealsLoggedCount dari 3 kali makan",
@@ -249,13 +259,13 @@ fun HomeScreen(
                     item {
                         HomePromoCard(
                             title = "Paket hemat\nanak kos",
-                            subtitle = "Mulai Rp8.000 per porsi",
+                            subtitle = "Mulai ${formatRupiah(menus.minOfOrNull { it.price } ?: 0)} per porsi",
                             ctaText = "Lihat menu",
                             bgColor = Primary600,
                             ctaBgColor = Neutral0,
                             ctaTextColor = Primary700,
                             imageRes = R.drawable.img_onboarding_bowl,
-                            onClick = onSeeAllMenus
+                            onClick = { onCategoryClick("Hemat") }
                         )
                     }
                     item {
@@ -308,11 +318,11 @@ fun HomeScreen(
                     verticalArrangement = Arrangement.spacedBy(PangoraSpace.Sm)
                 ) {
                     PangoraSectionHeader(
-                        title = "Rekomendasi siang ini",
+                        title = "Rekomendasi ${mealTimeLabel()} ini",
                         actionText = "Lihat semua",
                         onActionClick = onSeeAllMenus
                     )
-                    menus.take(2).forEach { menu ->
+                    recommended.take(2).forEach { menu ->
                         PangoraMenuCard(
                             title = menu.title,
                             priceFormatted = formatRupiah(menu.price, approx = true),
@@ -339,11 +349,11 @@ fun HomeScreen(
                         contentPadding = PaddingValues(horizontal = PangoraSpace.Md),
                         horizontalArrangement = Arrangement.spacedBy(PangoraSpace.Sm)
                     ) {
-                        items(menus.drop(2).take(5), key = { it.id }) { menu ->
+                        items(menus.sortedByDescending { it.reviewCount }.take(5), key = { it.id }) { menu ->
                             PangoraMenuTile(
                                 title = menu.title,
                                 priceFormatted = formatRupiah(menu.price),
-                                metaText = "${menu.rating} · ${menu.distanceMeters} m",
+                                metaText = "${menu.rating} · ${formatDistance(menu.distanceMeters)}",
                                 imageRes = menu.imageRes,
                                 onClick = { onMenuClick(menu.id) }
                             )
@@ -368,8 +378,8 @@ fun HomeScreen(
                             name = warung.name,
                             rating = warung.rating,
                             reviewCount = warung.reviewCount,
-                            distance = "${warung.distanceMeters} m",
-                            subtitle = warung.categories,
+                            distance = formatDistance(warung.distanceMeters),
+                            subtitle = "${warung.openStatus} · ${warung.categories}",
                             imageRes = warung.imageRes,
                             onClick = { onWarungClick(warung.id) }
                         )
@@ -379,14 +389,15 @@ fun HomeScreen(
 
             // Dari kreator yang kamu ikuti
             item {
-                val featured = recipes.firstOrNull()
+                val followed = recipes.firstOrNull { it.author.id in followedCreatorIds }
+                val featured = followed ?: recipes.firstOrNull()
                 if (featured != null) {
                     Column(
                         modifier = Modifier.padding(horizontal = PangoraSpace.Md),
                         verticalArrangement = Arrangement.spacedBy(PangoraSpace.Sm)
                     ) {
                         PangoraSectionHeader(
-                            title = "Dari kreator yang kamu ikuti",
+                            title = if (followed != null) "Dari kreator yang kamu ikuti" else "Resep dari komunitas",
                             actionText = "Lihat semua",
                             onActionClick = onSeeAllRecipes
                         )
@@ -402,6 +413,7 @@ fun HomeScreen(
                             recookCount = featured.recookCount,
                             commentCount = featured.commentCount,
                             imageRes = featured.imageRes,
+                            photoUrl = featured.photoUrl,
                             bookmarked = featured.id in bookmarkedRecipeIds,
                             onBookmarkClick = { onToggleBookmark(featured.id) },
                             onAuthorClick = { onCreatorClick(featured.author.id) },
@@ -412,7 +424,7 @@ fun HomeScreen(
             }
 
             // Tantangan minggu ini
-            item {
+            if (challenge != null) item {
                 Column(
                     modifier = Modifier.padding(horizontal = PangoraSpace.Md),
                     verticalArrangement = Arrangement.spacedBy(PangoraSpace.Sm)
@@ -443,18 +455,18 @@ fun HomeScreen(
                             )
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    "7 hari makan sehat di bawah Rp150.000",
+                                    challenge.title,
                                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                                     color = Neutral900
                                 )
                                 Text(
-                                    "5 dari 7 hari · Rp98.000 terpakai",
+                                    "${challenge.daysDone} dari ${challenge.targetDays} hari · ${formatRupiah(challenge.spent)} terpakai",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = Neutral500
                                 )
                                 Spacer(Modifier.height(8.dp))
                                 LinearProgressIndicator(
-                                    progress = { 5f / 7f },
+                                    progress = { if (challenge.targetDays > 0) (challenge.daysDone.toFloat() / challenge.targetDays).coerceIn(0f, 1f) else 0f },
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .height(6.dp)
@@ -487,6 +499,13 @@ fun HomeScreen(
             )
         }
     }
+}
+
+private fun mealTimeLabel(): String = when (PangoraAppState.currentMealSlot()) {
+    MealSlotType.BREAKFAST -> "pagi"
+    MealSlotType.LUNCH -> "siang"
+    MealSlotType.SNACK -> "sore"
+    MealSlotType.DINNER -> "malam"
 }
 
 @Composable
