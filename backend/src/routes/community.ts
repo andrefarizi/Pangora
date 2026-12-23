@@ -114,7 +114,7 @@ router.post(
         photoUrl: z.string({ required_error: 'Foto hasil masak wajib diunggah.' }).min(1),
       })
       .parse(req.body);
-    const recipe = await query('SELECT 1 FROM recipes WHERE id::text = $1', [req.params.id]);
+    const recipe = await query<any>('SELECT title, author_id FROM recipes WHERE id::text = $1', [req.params.id]);
     if (recipe.rowCount === 0) throw new HttpError(404, 'Resep tidak ditemukan.');
 
     const inserted = await query(
@@ -122,6 +122,15 @@ router.post(
        VALUES ($1,$2,$3,$4,$5) RETURNING *`,
       [req.params.id, req.user!.sub, body.caption, body.rating, body.photoUrl]
     );
+    const { title, author_id: authorId } = recipe.rows[0];
+    if (authorId !== req.user!.sub) {
+      await query(
+        `INSERT INTO notifications (user_id, group_label, type, title, body, is_unread, ref_id)
+         SELECT $1,'Hari ini','recipe','Recook baru di resep ' || $2, u.full_name || ' mengirim hasil masakan dari resepmu.', true, $3
+         FROM users u WHERE u.id = $4`,
+        [authorId, title, req.params.id, req.user!.sub]
+      );
+    }
     res.status(201).json({ recook: inserted.rows[0] });
   })
 );
