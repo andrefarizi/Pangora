@@ -3,8 +3,28 @@ import { z } from 'zod';
 import { query } from '../db/pool';
 import { asyncHandler, HttpError } from '../middleware/errorHandler';
 import { requireAuth } from '../middleware/auth';
+import { dayLabel, parseIsoDate, startOfDay, toIsoDate } from '../utils/dates';
 
 const router = Router();
+
+/** Gizi diambil dari menu atau resep yang namanya sama; kalau tidak ada, dicatat 0 (tidak diketahui). */
+async function lookupNutrition(title: string) {
+  const found = await query<any>(
+    `SELECT calories_kcal AS calories, protein_g, carbs_g, fat_g FROM warung_menus WHERE LOWER(name) = LOWER($1)
+     UNION ALL
+     SELECT calories_per_serving, protein_per_serving, carbs_per_serving, fat_per_serving
+     FROM recipes WHERE LOWER(title) = LOWER($1) AND status = 'PUBLISHED'
+     LIMIT 1`,
+    [title.trim()]
+  );
+  const n = found.rows[0];
+  return {
+    calories: Math.round(Number(n?.calories ?? 0)),
+    proteinG: Math.round(Number(n?.protein_g ?? 0)),
+    carbsG: Math.round(Number(n?.carbs_g ?? 0)),
+    fatG: Math.round(Number(n?.fat_g ?? 0)),
+  };
+}
 
 function formatExpense(e: any) {
   return {
@@ -13,13 +33,13 @@ function formatExpense(e: any) {
     amount: Number(e.amount_idr),
     mealSlot: e.meal_slot,
     mode: e.source_type,
-    spentDate: e.spent_date,
-    dateLabel: String(e.spent_date),
+    spentDate: toIsoDate(e.spent_date),
+    dateLabel: dayLabel(e.spent_date),
     timeLabel: new Date(e.created_at).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }),
-    calories: Number(e.calories || 400),
-    proteinG: Number(e.protein_g || 18),
-    carbsG: Number(e.carbs_g || 48),
-    fatG: Number(e.fat_g || 12),
+    calories: Number(e.calories ?? 0),
+    proteinG: Number(e.protein_g ?? 0),
+    carbsG: Number(e.carbs_g ?? 0),
+    fatG: Number(e.fat_g ?? 0),
     note: e.note || '',
     drawableKey: e.drawable_key || 'img_menu_nasi_ayam_bakar_kangkung',
   };
@@ -57,7 +77,7 @@ router.get(
     const weekRes = await query(
       `SELECT spent_date::text AS date, SUM(amount_idr)::int AS total
        FROM expense_logs
-       WHERE user_id = $1 AND spent_date >= CURRENT_DATE - INTERVAL '6 days'
+       WHERE user_id = $1 AND spent_date > CURRENT_DATE - 7 AND spent_date <= CURRENT_DATE
        GROUP BY spent_date
        ORDER BY spent_date ASC`,
       [uid]
@@ -150,7 +170,7 @@ router.get(
       filter = `AND source_type = $${params.length}`;
     }
     const result = await query(
-      `SELECT * FROM expense_logs WHERE user_id = $1 ${filter} ORDER BY spent_date DESC, created_at DESC LIMIT 100`,
+      `SELECT * FROM expense_logs WHERE user_id = $1 ${filter} ORDER BY spent_date DESC, created_at DESC LIMIT 300`,
       params
     );
     res.json({ expenses: result.rows.map(formatExpense) });
@@ -176,18 +196,31 @@ router.post(
   asyncHandler(async (req, res) => {
     const body = z
       .object({
+        // ID dari aplikasi membuat pengiriman ulang catatan offline tidak menggandakan data.
+        id: z.string().uuid().optional(),
+        spentDate: z.string().optional(),
         title: z.string().min(1).max(160),
-        amount: z.number().int().min(0),
+        amount: z.number().int().min(1),
         mealSlot: z.enum(['SARAPAN', 'SIANG', 'MALAM', 'CAMILAN']).default('SIANG'),
         mode: z.enum(['BELI_JADI', 'MASAK_SENDIRI']).default('BELI_JADI'),
         note: z.string().max(400).default(''),
-        calories: z.number().int().default(420),
-        proteinG: z.number().int().default(20),
-        carbsG: z.number().int().default(48),
-        fatG: z.number().int().default(12),
+        calories: z.number().int().min(0).optional(),
+        proteinG: z.number().int().min(0).optional(),
+        carbsG: z.number().int().min(0).optional(),
+        fatG: z.number().int().min(0).optional(),
         drawableKey: z.string().optional(),
       })
       .parse(req.body);
+
+    let spentDate = toIsoDate(new Date());
+    if (body.spentDate) {
+      const parsed = parseIsoDate(body.spentDate);
+      if (!parsed || parsed.getTime() > startOfDay(new Date()).getTime()) {
+        throw new HttpError(400, 'Tanggal pengeluaran tidak valid.');
+      }
+      spentDate = body.spentDate;
+    }
+    const known = body.calories === undefined ? await lookupNutrition(body.title) : null;
 
     const drw =
       body.drawableKey ||
@@ -196,11 +229,32 @@ router.post(
         : 'img_menu_nasi_ayam_bakar_kangkung');
 
     const inserted = await query(
-      `INSERT INTO expense_logs (user_id, spent_date, meal_slot, source_type, item_title, amount_idr, calories, protein_g, carbs_g, fat_g, note, drawable_key)
-       VALUES ($1, CURRENT_DATE, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+      `INSERT INTO expense_logs (user_id, spent_date, meal_slot, source_type, item_title, amount_idr, calories, protein_g, carbs_g, fat_g, note, drawable_key, id)
+       VALUES ($1, $12::date, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, COALESCE($13::uuid, gen_random_uuid()))
+       ON CONFLICT (id) DO NOTHING
        RETURNING *`,
-      [req.user!.sub, body.mealSlot, body.mode, body.title, body.amount, body.calories, body.proteinG, body.carbsG, body.fatG, body.note, drw]
+      [
+        req.user!.sub,
+        body.mealSlot,
+        body.mode,
+        body.title,
+        body.amount,
+        body.calories ?? known?.calories ?? 0,
+        body.proteinG ?? known?.proteinG ?? 0,
+        body.carbsG ?? known?.carbsG ?? 0,
+        body.fatG ?? known?.fatG ?? 0,
+        body.note,
+        drw,
+        spentDate,
+        body.id ?? null,
+      ]
     );
+    if (inserted.rowCount === 0) {
+      const existing = await query('SELECT * FROM expense_logs WHERE id = $1 AND user_id = $2', [body.id, req.user!.sub]);
+      if (existing.rowCount === 0) throw new HttpError(409, 'ID catatan sudah dipakai.');
+      res.json({ expense: formatExpense(existing.rows[0]) });
+      return;
+    }
 
     res.status(201).json({ expense: formatExpense(inserted.rows[0]) });
   })
@@ -213,7 +267,7 @@ router.patch(
     const body = z
       .object({
         title: z.string().min(1).max(160).optional(),
-        amount: z.number().int().min(0).optional(),
+        amount: z.number().int().min(1).optional(),
         mealSlot: z.enum(['SARAPAN', 'SIANG', 'MALAM', 'CAMILAN']).optional(),
         mode: z.enum(['BELI_JADI', 'MASAK_SENDIRI']).optional(),
         note: z.string().max(400).optional(),
