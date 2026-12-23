@@ -1,5 +1,6 @@
 package com.pangora.app.roles.guest.setup
 
+import com.pangora.app.core.model.TasteOptions
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -52,10 +53,10 @@ fun TasteRestrictionsScreen(
     onBackClick: () -> Unit,
     onNextClick: () -> Unit
 ) {
-    val restrictions = listOf("Halal", "Vegetarian", "Tanpa seafood", "Tanpa santan")
-    val allergies = listOf("Udang", "Kacang", "Susu", "Telur", "Gluten", "Tidak ada")
-    val spiceLevels = listOf("Tidak pedas", "Sedang", "Pedas")
-    val spiceIndex = spiceLevels.indexOf(spiceLevel).coerceAtLeast(1)
+    val restrictions = TasteOptions.restrictions
+    val allergies = TasteOptions.allergies
+    val spiceLevels = TasteOptions.spiceLevels
+    val spiceIndex = spiceLevels.indexOf(spiceLevel).let { if (it < 0) 1 else it }
 
     Column(
         modifier = Modifier

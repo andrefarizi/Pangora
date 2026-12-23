@@ -1,5 +1,8 @@
 package com.pangora.app.roles.guest.setup
 
+import com.pangora.app.core.designsystem.components.PangoraInfoBanner
+import com.pangora.app.core.util.rememberLocationPermissionRequest
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -63,14 +66,20 @@ import com.pangora.app.core.designsystem.theme.ShadowColorSmall
  */
 @Composable
 fun LocationPermissionScreen(
-    initialAddress: String,
+    isBusy: Boolean,
     onBackClick: () -> Unit,
-    onLocationConfirmed: (String, String) -> Unit
+    onUseGps: () -> Unit,
+    onManualAddress: (label: String, detail: String) -> Unit
 ) {
-    var showManualForm by remember { mutableStateOf(false) }
-    var street by remember { mutableStateOf("Jl. Melati No. 14") }
-    var district by remember { mutableStateOf("Sekitar Kampus · Taman Kota") }
-    var landmark by remember { mutableStateOf(initialAddress.ifBlank { "Kos Raka, depan Minimarket" }) }
+    var showManualForm by rememberSaveable { mutableStateOf(false) }
+    var permissionDenied by rememberSaveable { mutableStateOf(false) }
+    var street by rememberSaveable { mutableStateOf("") }
+    var district by rememberSaveable { mutableStateOf("") }
+    var landmark by rememberSaveable { mutableStateOf("") }
+    val requestLocation = rememberLocationPermissionRequest { granted ->
+        permissionDenied = !granted
+        if (granted) onUseGps() else showManualForm = true
+    }
 
     Column(
         modifier = Modifier
@@ -197,8 +206,9 @@ fun LocationPermissionScreen(
                 verticalArrangement = Arrangement.spacedBy(PangoraSpace.Xs)
             ) {
                 PangoraPrimaryButton(
-                    text = "Izinkan Lokasi",
-                    onClick = { onLocationConfirmed("Kos Raka, Jl. Melati", "Jl. Melati No. 14 · 8 warung hemat sekitar") }
+                    text = if (isBusy) "Mencari lokasimu…" else "Izinkan Lokasi",
+                    enabled = !isBusy,
+                    onClick = requestLocation
                 )
                 Text(
                     text = "Isi alamat manual",
@@ -217,6 +227,9 @@ fun LocationPermissionScreen(
                     .padding(horizontal = PangoraSpace.Lg),
                 verticalArrangement = Arrangement.spacedBy(PangoraSpace.Md)
             ) {
+                if (permissionDenied) {
+                    PangoraInfoBanner(text = "Izin lokasi belum diberikan. Kamu tetap bisa mengisi alamat di sini.")
+                }
                 Text(
                     text = "Masukkan alamat kos, rumah, atau kampusmu agar rekomendasi warung dan harga tetap akurat.",
                     style = MaterialTheme.typography.bodyMedium,
@@ -233,7 +246,7 @@ fun LocationPermissionScreen(
                     value = district,
                     onValueChange = { district = it },
                     label = "Kecamatan / area",
-                    placeholder = "Sekitar Kampus"
+                    placeholder = "Contoh: Medan Baru, Medan"
                 )
                 PangoraTextField(
                     value = landmark,
@@ -244,12 +257,12 @@ fun LocationPermissionScreen(
             }
             Box(modifier = Modifier.padding(PangoraSpace.Lg)) {
                 PangoraPrimaryButton(
-                    text = "Simpan Alamat",
-                    enabled = street.isNotBlank(),
+                    text = if (isBusy) "Menyimpan…" else "Simpan Alamat",
+                    enabled = street.isNotBlank() && !isBusy,
                     onClick = {
-                        onLocationConfirmed(
-                            landmark.ifBlank { street },
-                            "$street · $district"
+                        onManualAddress(
+                            landmark.trim().ifBlank { street.trim() },
+                            listOf(street, district).map { it.trim() }.filter { it.isNotBlank() }.joinToString(", ")
                         )
                     }
                 )

@@ -118,7 +118,7 @@ fun SetupBudgetScreen(
             PangoraTextField(
                 value = rawText,
                 onValueChange = { input ->
-                    val digits = input.filter { it.isDigit() }
+                    val digits = input.filter { it.isDigit() }.take(9)
                     rawText = digits
                     val amount = digits.toIntOrNull() ?: 0
                     if (isMonthly) {
@@ -130,7 +130,8 @@ fun SetupBudgetScreen(
                 label = if (isMonthly) "Budget makan per bulan" else "Budget makan per hari",
                 prefix = "Rp ",
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                helperText = if (isMonthly) {
+                isError = settings.validationError != null,
+                helperText = settings.validationError ?: if (isMonthly) {
                     "Rata-rata mahasiswa: Rp600.000–900.000 per bulan"
                 } else {
                     "Rata-rata mahasiswa: Rp20.000–30.000 per hari"
@@ -200,7 +201,7 @@ fun SetupBudgetScreen(
         }
 
         Box(modifier = Modifier.padding(PangoraSpace.Lg)) {
-            PangoraPrimaryButton(text = "Lanjut", onClick = onNextClick)
+            PangoraPrimaryButton(text = "Lanjut", enabled = settings.validationError == null, onClick = onNextClick)
         }
     }
 }

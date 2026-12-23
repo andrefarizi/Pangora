@@ -1,5 +1,6 @@
 package com.pangora.app.roles.guest.setup
 
+import com.pangora.app.core.util.rememberNotificationPermissionRequest
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -56,8 +57,10 @@ fun SetupReminderScreen(
     reminders: List<MealReminderEntry>,
     onToggleReminder: (String) -> Unit,
     onBackClick: () -> Unit,
-    onNextClick: () -> Unit
+    onNextClick: (remindersEnabled: Boolean) -> Unit
 ) {
+    // Izin yang ditolak tetap boleh lanjut; pengingat dimatikan sampai izinnya diberikan.
+    val requestNotifications = rememberNotificationPermissionRequest(onNextClick)
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -73,7 +76,7 @@ fun SetupReminderScreen(
                     text = "Lewati",
                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                     color = Primary700,
-                    modifier = Modifier.clickable(onClick = onNextClick)
+                    modifier = Modifier.clickable { onNextClick(false) }
                 )
             }
         )
@@ -174,12 +177,6 @@ fun SetupReminderScreen(
                                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                         color = Neutral900
                                     )
-                                    PangoraIcon(
-                                        icon = PangoraIcons.ChevronDown,
-                                        contentDescription = null,
-                                        tint = Neutral500,
-                                        size = 12.dp
-                                    )
                                 }
                             }
                             PangoraToggle(
@@ -264,7 +261,11 @@ fun SetupReminderScreen(
         }
 
         Box(modifier = Modifier.padding(PangoraSpace.Lg)) {
-            PangoraPrimaryButton(text = "Aktifkan Pengingat", onClick = onNextClick)
+            PangoraPrimaryButton(
+                text = "Aktifkan Pengingat",
+                enabled = reminders.any { it.enabled },
+                onClick = requestNotifications
+            )
         }
     }
 }

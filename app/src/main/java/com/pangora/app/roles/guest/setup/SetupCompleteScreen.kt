@@ -57,6 +57,8 @@ import com.pangora.app.core.model.UserProfile
 fun SetupCompleteScreen(
     profile: UserProfile,
     budget: BudgetSettings,
+    activeReminderCount: Int,
+    isBusy: Boolean,
     onEditProfile: () -> Unit,
     onEditBudget: () -> Unit,
     onEditRestrictions: () -> Unit,
@@ -90,7 +92,7 @@ fun SetupCompleteScreen(
             )
             Spacer(Modifier.height(PangoraSpace.Md))
             Text(
-                text = "Semua siap, ${profile.name.substringBefore(" ")}!",
+                text = "Semua siap, ${profile.firstName}!",
                 style = MaterialTheme.typography.headlineMedium,
                 color = Neutral900,
                 textAlign = TextAlign.Center
@@ -148,7 +150,7 @@ fun SetupCompleteScreen(
                     SummaryRow(
                         icon = PangoraIcons.Bell,
                         label = "Pengingat",
-                        value = "3 waktu makan aktif",
+                        value = if (activeReminderCount > 0) "$activeReminderCount pengingat aktif" else "Tidak aktif",
                         onEdit = onEditReminder
                     )
                     HorizontalDivider(color = Neutral100, modifier = Modifier.padding(vertical = 12.dp))
@@ -171,7 +173,8 @@ fun SetupCompleteScreen(
             verticalArrangement = Arrangement.spacedBy(PangoraSpace.Xs)
         ) {
             PangoraPrimaryButton(
-                text = "Mulai Tur Singkat (30 detik)",
+                text = if (isBusy) "Menyimpan pengaturan…" else "Mulai Tur Singkat (30 detik)",
+                enabled = !isBusy,
                 onClick = onFinishClick
             )
             Text(
@@ -180,7 +183,7 @@ fun SetupCompleteScreen(
                 color = Primary700,
                 modifier = Modifier
                     .clip(PangoraRadius.ShapePill)
-                    .clickable(onClick = onSkipTour)
+                    .clickable(enabled = !isBusy, onClick = onSkipTour)
                     .padding(horizontal = 16.dp, vertical = 10.dp)
             )
         }
