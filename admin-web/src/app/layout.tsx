@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { Poppins } from 'next/font/google';
+import { FeedbackProvider } from '@/components/ui';
 import './globals.css';
 
 const poppins = Poppins({
@@ -8,14 +9,16 @@ const poppins = Poppins({
 });
 
 export const metadata: Metadata = {
-  title: 'Pangora Admin Dashboard',
-  description: 'Panel Moderasi, Data Warung, TKPI & Pengaturan Pangora (A0–A10)',
+  title: 'Pangora Admin',
+  description: 'Panel moderasi, data warung, bahan, dan pengaturan Pangora',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="id">
-      <body className={poppins.className}>{children}</body>
+      <body className={poppins.className}>
+        <FeedbackProvider>{children}</FeedbackProvider>
+      </body>
     </html>
   );
 }
