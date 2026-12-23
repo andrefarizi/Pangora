@@ -4,6 +4,7 @@ import { query } from '../db/pool';
 import { asyncHandler, HttpError } from '../middleware/errorHandler';
 import { optionalAuth, requireAuth } from '../middleware/auth';
 import { slugify } from '../utils/jwt';
+import { timeAgo } from '../utils/dates';
 
 const router = Router();
 
@@ -79,6 +80,7 @@ async function hydrateRecipe(r: any, includeDetails: boolean = true) {
     savesCount: Number(r.saves_count || 0),
     drawableKey: r.drawable_key || 'img_menu_tumis_bayam_tempe_telur',
     coverPhotoUrl: r.cover_photo_url || null,
+    timeAgo: timeAgo(r.created_at),
     ingredients,
     steps,
   };
@@ -127,15 +129,15 @@ router.get(
         inReviewRecipes: recipes.filter((r) => r.status === 'IN_REVIEW').length,
         totalViews,
         totalSaves,
+        totalRecooks: recipes.reduce((acc, r) => acc + r.recookCount, 0),
         followers: Number(followerRes.rows[0]?.cnt || 0),
       },
-      weeklyViews: [120, 190, 150, 260, 310, 280, 340],
       recipes,
       activities: activitiesRes.rows.map((a: any) => ({
         id: a.id,
         title: a.title,
         description: a.body,
-        timeAgo: 'Baru-baru ini',
+        timeAgo: timeAgo(a.created_at),
         isUnread: Boolean(a.is_unread),
         isRecook: a.type === 'recipe',
       })),
@@ -185,7 +187,13 @@ router.get(
        WHERE r.id::text = $1 OR r.slug = $1 LIMIT 1`,
       [req.params.id]
     );
-    if (resDb.rowCount === 0) throw new HttpError(404, 'Resep tidak ditemukan.');
+    const found = resDb.rows[0] as any;
+    const isAuthor = found && req.user?.sub === found.author_id;
+    // Draf dan resep privat hanya boleh dibuka pembuatnya.
+    if (!found || (!isAuthor && (found.status !== 'PUBLISHED' || !found.is_public))) {
+      throw new HttpError(404, 'Resep tidak ditemukan.');
+    }
+    if (!isAuthor) await query('UPDATE recipes SET views_count = views_count + 1 WHERE id = $1', [found.id]);
     res.json({ recipe: await hydrateRecipe(resDb.rows[0], true) });
   })
 );
@@ -200,6 +208,7 @@ const recipeDraftSchema = z.object({
   cookTool: z.enum(['STOVE', 'RICE_COOKER', 'NO_COOK']).default('STOVE'),
   estimatedCostPerServing: z.number().int().min(0).default(6500),
   coverPhotoUrl: z.string().optional(),
+  drawableKey: z.string().optional(),
   isPublic: z.boolean().default(true),
   ingredients: z
     .array(
@@ -223,6 +232,30 @@ const recipeDraftSchema = z.object({
     .optional(),
 });
 
+async function insertIngredients(
+  recipeId: string,
+  ingredients: Array<{ name: string; amount: string; estimatedPrice: number; group: string }>
+) {
+  const groupIds = new Map<string, string>();
+  for (let i = 0; i < ingredients.length; i++) {
+    const ing = ingredients[i];
+    let groupId = groupIds.get(ing.group);
+    if (!groupId) {
+      const grpRes = await query<{ id: string }>(
+        'INSERT INTO recipe_ingredient_groups (recipe_id, name, sort_order) VALUES ($1,$2,$3) RETURNING id',
+        [recipeId, ing.group, groupIds.size]
+      );
+      groupId = grpRes.rows[0].id;
+      groupIds.set(ing.group, groupId);
+    }
+    await query(
+      `INSERT INTO recipe_ingredients (group_id, recipe_id, name, amount_label, estimated_price_idr, sort_order)
+       VALUES ($1,$2,$3,$4,$5,$6)`,
+      [groupId, recipeId, ing.name, ing.amount, ing.estimatedPrice, i]
+    );
+  }
+}
+
 router.post(
   '/recipes',
   requireAuth,
@@ -238,8 +271,8 @@ router.post(
       `INSERT INTO recipes (
          slug, author_id, title, short_story, cover_photo_url, category, difficulty,
          servings, cook_time_minutes, cook_tool, estimated_cost_per_serving,
-         savings_vs_buy, is_public, status
-       ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,'DRAFT')
+         savings_vs_buy, is_public, drawable_key, status
+       ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,'DRAFT')
        RETURNING *`,
       [
         slugify(body.title),
@@ -253,25 +286,15 @@ router.post(
         body.cookTimeMinutes,
         body.cookTool,
         costPerServing || body.estimatedCostPerServing,
-        Math.max(1000, 15000 - (costPerServing || body.estimatedCostPerServing)),
+        Math.max(0, 15000 - (costPerServing || body.estimatedCostPerServing)),
         body.isPublic,
+        body.drawableKey || 'img_onboarding_kangkung',
       ]
     );
     const recipeId = inserted.rows[0].id;
 
     if (body.ingredients && body.ingredients.length > 0) {
-      const grpRes = await query<{ id: string }>(
-        'INSERT INTO recipe_ingredient_groups (recipe_id, name, sort_order) VALUES ($1,$2,0) RETURNING id',
-        [recipeId, 'Bahan utama']
-      );
-      for (let i = 0; i < body.ingredients.length; i++) {
-        const ing = body.ingredients[i];
-        await query(
-          `INSERT INTO recipe_ingredients (group_id, recipe_id, name, amount_label, estimated_price_idr, sort_order)
-           VALUES ($1,$2,$3,$4,$5,$6)`,
-          [grpRes.rows[0].id, recipeId, ing.name, ing.amount, ing.estimatedPrice, i]
-        );
-      }
+      await insertIngredients(recipeId, body.ingredients);
     }
 
     if (body.steps && body.steps.length > 0) {
@@ -333,18 +356,7 @@ router.patch(
 
     if (body.ingredients) {
       await query('DELETE FROM recipe_ingredient_groups WHERE recipe_id = $1', [req.params.id]);
-      const grpRes = await query<{ id: string }>(
-        'INSERT INTO recipe_ingredient_groups (recipe_id, name, sort_order) VALUES ($1,$2,0) RETURNING id',
-        [req.params.id, 'Bahan utama']
-      );
-      for (let i = 0; i < body.ingredients.length; i++) {
-        const ing = body.ingredients[i];
-        await query(
-          `INSERT INTO recipe_ingredients (group_id, recipe_id, name, amount_label, estimated_price_idr, sort_order)
-           VALUES ($1,$2,$3,$4,$5,$6)`,
-          [grpRes.rows[0].id, req.params.id, ing.name, ing.amount, ing.estimatedPrice, i]
-        );
-      }
+      await insertIngredients(req.params.id, body.ingredients);
     }
 
     if (body.steps) {
