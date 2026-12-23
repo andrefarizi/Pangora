@@ -115,14 +115,19 @@ router.patch(
     const body = z
       .object({
         decision: z.enum(['APPROVE', 'REJECT']),
-        rejectionReason: z.string().max(400).optional(),
+        rejectionReason: z.string().trim().max(400).optional(),
         estimatedCostPerServing: z.number().int().min(0).optional(),
         caloriesPerServing: z.number().int().min(0).optional(),
         proteinPerServing: z.number().min(0).optional(),
       })
       .parse(req.body);
 
+    if (body.decision === 'REJECT' && !body.rejectionReason) {
+      throw new HttpError(400, 'Tulis alasan penolakan supaya kreator tahu yang harus diperbaiki.');
+    }
     const status = body.decision === 'APPROVE' ? 'PUBLISHED' : 'REJECTED';
+    // Resep yang sudah terbit masih boleh ditarik, tetapi draf kreator tidak boleh disentuh.
+    const reviewable = body.decision === 'APPROVE' ? ['IN_REVIEW'] : ['IN_REVIEW', 'PUBLISHED'];
     const updated = await query(
       `UPDATE recipes SET
          status = $1,
@@ -131,18 +136,23 @@ router.patch(
          calories_per_serving = COALESCE($4, calories_per_serving),
          protein_per_serving = COALESCE($5, protein_per_serving),
          updated_at = NOW()
-       WHERE id = $6
+       WHERE id = $6 AND status = ANY($7)
        RETURNING *`,
       [
         status,
-        body.decision === 'REJECT' ? body.rejectionReason || 'Perlu perbaikan data atau foto.' : null,
+        body.decision === 'REJECT' ? body.rejectionReason : null,
         body.estimatedCostPerServing ?? null,
         body.caloriesPerServing ?? null,
         body.proteinPerServing ?? null,
         req.params.id,
+        reviewable,
       ]
     );
-    if (updated.rowCount === 0) throw new HttpError(404, 'Resep tidak ditemukan.');
+    if (updated.rowCount === 0) {
+      const found = await query('SELECT 1 FROM recipes WHERE id = $1', [req.params.id]);
+      if (found.rowCount === 0) throw new HttpError(404, 'Resep tidak ditemukan.');
+      throw new HttpError(409, 'Resep ini tidak sedang menunggu tinjauan. Muat ulang halaman.');
+    }
     const rec = updated.rows[0];
 
     await query(
@@ -153,7 +163,7 @@ router.patch(
         body.decision === 'APPROVE' ? `Resep "${rec.title}" disetujui!` : `Resep "${rec.title}" perlu revisi`,
         body.decision === 'APPROVE'
           ? 'Resepmu sekarang tampil di Feed Komunitas Pangora.'
-          : body.rejectionReason || 'Silakan periksa kembali foto, bahan, dan estimasi harga.',
+          : body.rejectionReason,
         rec.id,
       ]
     );
