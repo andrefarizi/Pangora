@@ -1,5 +1,6 @@
 package com.pangora.app.roles.user.search
 
+import kotlin.math.roundToInt
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -57,9 +58,12 @@ fun NutritionInfoScreen(
     menu: MenuItem,
     onBackClick: () -> Unit
 ) {
-    val carbsPct = 0.51f
-    val proteinPct = 0.23f
-    val fatPct = 0.26f
+    // Porsi energi tiap zat gizi: karbohidrat dan protein 4 kkal/g, lemak 9 kkal/g.
+    val energy = (menu.carbsG * 4 + menu.proteinG * 4 + menu.fatG * 9).coerceAtLeast(1).toFloat()
+    val carbsPct = menu.carbsG * 4 / energy
+    val proteinPct = menu.proteinG * 4 / energy
+    val fatPct = menu.fatG * 9 / energy
+    fun percent(value: Float) = "${(value * 100).roundToInt()}%"
 
     Column(
         modifier = Modifier
@@ -103,7 +107,7 @@ fun NutritionInfoScreen(
                             maxLines = 1
                         )
                         Text(
-                            text = "1 porsi · ± 350 g · ${menu.calories} kkal",
+                            text = "1 porsi · ${menu.calories} kkal",
                             style = MaterialTheme.typography.bodySmall,
                             color = Neutral500
                         )
@@ -127,9 +131,9 @@ fun NutritionInfoScreen(
                         size = 128.dp
                     )
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f)) {
-                        MacroLegendRow(Accent500, "Karbohidrat", "${menu.carbsG} g (51%)")
-                        MacroLegendRow(Primary600, "Protein", "${menu.proteinG} g (23%)")
-                        MacroLegendRow(SemanticInfo, "Lemak", "${menu.fatG} g (26%)")
+                        MacroLegendRow(Accent500, "Karbohidrat", "${menu.carbsG} g (${percent(carbsPct)})")
+                        MacroLegendRow(Primary600, "Protein", "${menu.proteinG} g (${percent(proteinPct)})")
+                        MacroLegendRow(SemanticInfo, "Lemak", "${menu.fatG} g (${percent(fatPct)})")
                     }
                 }
             }
@@ -149,7 +153,7 @@ fun NutritionInfoScreen(
                     MacroBarRow("Protein", "${menu.proteinG} / 60 g", (menu.proteinG / 60f).coerceIn(0f, 1f))
                     MacroBarRow("Karbohidrat", "${menu.carbsG} / 300 g", (menu.carbsG / 300f).coerceIn(0f, 1f))
                     MacroBarRow("Lemak", "${menu.fatG} / 67 g", (menu.fatG / 67f).coerceIn(0f, 1f))
-                    MacroBarRow("Natrium", "780 / 2.000 mg", 780f / 2000f)
+                    MacroBarRow("Serat", "${menu.fiberG} / 30 g", (menu.fiberG / 30f).coerceIn(0f, 1f))
                 }
             }
 
@@ -158,9 +162,7 @@ fun NutritionInfoScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                PangoraBadge("Halal", BadgeTone.Green)
-                PangoraBadge("Mengandung kedelai", BadgeTone.Yellow)
-                PangoraBadge("Pedas sedang", BadgeTone.Orange)
+                menu.tags.forEach { PangoraBadge(it, BadgeTone.Green) }
             }
 
             PangoraInfoBanner(

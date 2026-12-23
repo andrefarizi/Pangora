@@ -1,5 +1,8 @@
 package com.pangora.app.roles.user.search
 
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.pangora.app.core.util.formatDistance
+import com.pangora.app.core.model.RecipeItem
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -67,7 +70,8 @@ import com.pangora.app.core.model.WarungItem
 @Composable
 fun MenuDetailScreen(
     menu: MenuItem,
-    warungs: List<WarungItem>,
+    warung: WarungItem?,
+    linkedRecipe: RecipeItem?,
     isFavorite: Boolean,
     onToggleFavorite: () -> Unit,
     onBackClick: () -> Unit,
@@ -76,10 +80,11 @@ fun MenuDetailScreen(
     onWarungMapClick: () -> Unit,
     onWarungClick: (String) -> Unit,
     onLogPurchaseClick: (Int) -> Unit,
-    onStartCookingClick: () -> Unit
+    onStartCookingClick: () -> Unit,
+    onBrowseRecipesClick: () -> Unit
 ) {
-    var modeIndex by remember { mutableIntStateOf(0) } // 0 = Beli Jadi, 1 = Masak Sendiri
-    var portions by remember { mutableIntStateOf(1) }
+    var modeIndex by rememberSaveable { mutableIntStateOf(0) } // 0 = Beli Jadi, 1 = Masak Sendiri
+    var portions by rememberSaveable { mutableIntStateOf(1) }
     val unitCost = if (modeIndex == 0) menu.price else menu.cookCost
     val totalCost = unitCost * portions
     val savings = (menu.price - menu.cookCost).coerceAtLeast(0)
@@ -149,7 +154,7 @@ fun MenuDetailScreen(
                         if (modeIndex == 0) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                                 PangoraIcon(PangoraIcons.MapPin, contentDescription = null, tint = Neutral500, size = 14.dp)
-                                Text("${menu.distanceMeters} m dari kosmu", style = MaterialTheme.typography.labelSmall, color = Neutral500)
+                                Text("${formatDistance(menu.distanceMeters)} dari lokasimu", style = MaterialTheme.typography.labelSmall, color = Neutral500)
                             }
                         }
                     }
@@ -197,29 +202,36 @@ fun MenuDetailScreen(
 
                     if (modeIndex == 0) {
                         PangoraSectionHeader(
-                            title = "Tempat beli terdekat",
+                            title = "Tempat beli",
                             actionText = "Lihat peta",
                             onActionClick = onWarungMapClick
                         )
-                        warungs.take(2).forEachIndexed { idx, warung ->
+                        if (warung != null) {
                             PangoraStoreCard(
                                 name = warung.name,
                                 rating = warung.rating,
                                 reviewCount = warung.reviewCount,
-                                distance = "${warung.distanceMeters} m",
+                                distance = formatDistance(warung.distanceMeters),
                                 subtitle = warung.openStatus,
                                 imageRes = warung.imageRes,
-                                trailingPrice = formatRupiah((menu.price - idx * 1000).coerceAtLeast(5000)),
+                                trailingPrice = formatRupiah(menu.price),
                                 onClick = { onWarungClick(warung.id) }
                             )
+                        } else {
+                            Text("${menu.warungName} · ${formatDistance(menu.distanceMeters)}", style = MaterialTheme.typography.bodyMedium, color = Neutral500)
                         }
                     } else {
                         PangoraSectionHeader(
                             title = "Bahan yang dibutuhkan",
-                            actionText = "${menu.ingredients.size} bahan",
-                            onActionClick = onStartCookingClick
+                            actionText = linkedRecipe?.let { "${it.ingredients.size} bahan" }
                         )
-                        Surface(
+                        if (linkedRecipe == null) {
+                            Text(
+                                "Resep untuk menu ini belum tersedia. Kamu bisa memilih resep lain di tab Resep.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = Neutral500
+                            )
+                        } else Surface(
                             shape = PangoraRadius.ShapeLg,
                             color = Neutral0,
                             modifier = Modifier.fillMaxWidth()
@@ -228,7 +240,8 @@ fun MenuDetailScreen(
                                 modifier = Modifier.padding(PangoraSpace.Md),
                                 verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                menu.ingredients.forEach { ing ->
+                                Text("Dari resep ${linkedRecipe.title}", style = MaterialTheme.typography.bodySmall, color = Neutral500)
+                                linkedRecipe.ingredients.forEach { ing ->
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
                                         verticalAlignment = Alignment.CenterVertically,
@@ -278,6 +291,8 @@ fun MenuDetailScreen(
                         text = "Sudah Beli, Catat ${formatRupiah(totalCost)}",
                         onClick = { onLogPurchaseClick(totalCost) }
                     )
+                } else if (linkedRecipe == null) {
+                    PangoraPrimaryButton(text = "Cari Resep Lain", onClick = onBrowseRecipesClick)
                 } else {
                     PangoraPrimaryButton(
                         text = "Mulai Masak · ${formatRupiah(totalCost)}",

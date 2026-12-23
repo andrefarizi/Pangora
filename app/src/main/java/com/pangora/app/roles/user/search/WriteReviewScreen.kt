@@ -52,18 +52,21 @@ import com.pangora.app.core.designsystem.theme.Primary700
 fun WriteReviewScreen(
     menuTitle: String,
     onBackClick: () -> Unit,
-    onSubmitReview: (Int, String) -> Unit
+    isBusy: Boolean,
+    photoUrl: String?,
+    onPickPhoto: () -> Unit,
+    onSubmitReview: (rating: Int, comment: String, tags: List<String>) -> Unit
 ) {
-    var stars by remember { mutableIntStateOf(5) }
-    var selectedTags by remember { mutableStateOf(setOf("Enak", "Hemat")) }
+    var stars by remember { mutableIntStateOf(0) }
+    var selectedTags by remember { mutableStateOf(emptySet<String>()) }
     var comment by remember { mutableStateOf("") }
-    var hasPhoto by remember { mutableStateOf(false) }
     val ratingLabel = when (stars) {
         5 -> "Enak banget!"
         4 -> "Enak"
         3 -> "Lumayan"
         2 -> "Kurang"
-        else -> "Perlu perbaikan"
+        1 -> "Perlu perbaikan"
+        else -> "Ketuk bintang untuk menilai"
     }
     val tags = listOf("Enak", "Hemat", "Porsi pas", "Bersih", "Cepat", "Sayur segar")
 
@@ -126,21 +129,24 @@ fun WriteReviewScreen(
                 label = "Ceritakan pengalamanmu",
                 placeholder = "Rasa, porsi, atau kesegaran bahannya...",
                 singleLine = false,
-                minLines = 3
+                minLines = 3,
+                helperText = if (comment.trim().length < 3) "Tulis minimal 3 huruf" else null
             )
 
             Text("Tambah foto (opsional)", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), color = Neutral900)
             PangoraUploadBox(
-                label = if (hasPhoto) "Foto dipilih (ketuk untuk ganti)" else "Unggah foto makanan",
-                subtitle = "Format JPG atau PNG",
-                onClick = { hasPhoto = !hasPhoto }
+                label = "Unggah foto makanan",
+                subtitle = "Pilih dari galeri",
+                photoUrl = photoUrl,
+                onClick = onPickPhoto
             )
             Spacer(Modifier.height(PangoraSpace.Md))
         }
         Box(modifier = Modifier.padding(PangoraSpace.Lg)) {
             PangoraPrimaryButton(
-                text = "Kirim Ulasan",
-                onClick = { onSubmitReview(stars, comment.ifBlank { "Enak dan pas di budget!" }) }
+                text = if (isBusy) "Mengirim…" else "Kirim Ulasan",
+                enabled = stars > 0 && comment.trim().length >= 3 && !isBusy,
+                onClick = { onSubmitReview(stars, comment.trim(), selectedTags.toList()) }
             )
         }
     }

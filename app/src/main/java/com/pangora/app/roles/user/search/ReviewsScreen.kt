@@ -1,5 +1,7 @@
 package com.pangora.app.roles.user.search
 
+import com.pangora.app.core.designsystem.theme.Neutral200
+import kotlin.math.roundToInt
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -51,10 +53,12 @@ import com.pangora.app.core.model.ReviewItem
 fun ReviewsScreen(
     title: String,
     rating: Double,
-    reviews: List<ReviewItem>,
+    reviewCount: Int,
+    reviews: List<ReviewItem>?,
     onBackClick: () -> Unit,
     onWriteReviewClick: () -> Unit
 ) {
+    val loaded = reviews.orEmpty()
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -78,14 +82,15 @@ fun ReviewsScreen(
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(rating.toString().replace('.', ','), style = MaterialTheme.typography.displayLarge, color = Neutral900)
                             Row {
-                                repeat(5) {
-                                    PangoraIcon(PangoraIcons.Star, contentDescription = null, tint = Accent500, size = 16.dp)
+                                repeat(5) { idx ->
+                                    PangoraIcon(PangoraIcons.Star, contentDescription = null, tint = if (idx < rating.roundToInt()) Accent500 else Neutral200, size = 16.dp)
                                 }
                             }
-                            Text("126 ulasan", style = MaterialTheme.typography.labelSmall, color = Neutral500)
+                            Text("$reviewCount ulasan", style = MaterialTheme.typography.labelSmall, color = Neutral500)
                         }
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            listOf(5 to 0.78f, 4 to 0.16f, 3 to 0.04f, 2 to 0.01f, 1 to 0.01f).forEach { (star, pct) ->
+                            (5 downTo 1).forEach { star ->
+                                val pct = if (loaded.isEmpty()) 0f else loaded.count { it.rating == star }.toFloat() / loaded.size
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     Text("$star", style = MaterialTheme.typography.labelSmall, color = Neutral500)
                                     LinearProgressIndicator(
@@ -104,7 +109,24 @@ fun ReviewsScreen(
             item {
                 Text(title, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = Neutral500)
             }
-            items(reviews, key = { it.id }) { rv ->
+            if (loaded.isEmpty()) {
+                item {
+                    Text(
+                        when {
+                            reviews == null -> "Memuat ulasan…"
+                            reviewCount > 0 -> "Belum ada ulasan tertulis untuk menu ini."
+                            else -> "Belum ada ulasan. Jadilah yang pertama menulis!"
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Neutral500
+                    )
+                }
+            } else {
+                item {
+                    Text("Sebaran bintang dari ${loaded.size} ulasan tertulis", style = MaterialTheme.typography.labelSmall, color = Neutral500)
+                }
+            }
+            items(loaded, key = { it.id }) { rv ->
                 Surface(shape = PangoraRadius.ShapeLg, color = Neutral0, modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(PangoraSpace.Md), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(
@@ -123,8 +145,8 @@ fun ReviewsScreen(
                                 Text(rv.dateLabel, style = MaterialTheme.typography.labelSmall, color = Neutral500)
                             }
                             Row {
-                                repeat(rv.rating) {
-                                    PangoraIcon(PangoraIcons.Star, contentDescription = null, tint = Accent500, size = 14.dp)
+                                repeat(5) { idx ->
+                                    PangoraIcon(PangoraIcons.Star, contentDescription = null, tint = if (idx < rv.rating) Accent500 else Neutral200, size = 14.dp)
                                 }
                             }
                         }
