@@ -1,5 +1,8 @@
 package com.pangora.app.roles.user.community
 
+import com.pangora.app.core.util.matchesAllWords
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -69,7 +72,7 @@ import com.pangora.app.core.model.RecipeItem
 @Composable
 fun RecipesHubScreen(
     recipes: List<RecipeItem>,
-    creators: List<CreatorItem>,
+    followedCreatorIds: Set<String>,
     bookmarkedRecipeIds: Set<String>,
     onCollectionsClick: () -> Unit,
     onScanBannerClick: () -> Unit,
@@ -78,14 +81,26 @@ fun RecipesHubScreen(
     onCreatorClick: (String) -> Unit,
     onWriteRecipeClick: () -> Unit
 ) {
-    var query by remember { mutableStateOf("") }
+    var query by rememberSaveable { mutableStateOf("") }
+    var collection by rememberSaveable { mutableStateOf<String?>(null) }
     val trending = listOf("tumis kangkung", "telur dadar", "tempe orek", "nasi goreng", "sayur sop", "ayam kecap")
 
-    val filtered = remember(recipes, query) {
-        if (query.isBlank()) recipes else recipes.filter {
-            it.title.lowercase().contains(query.lowercase()) || it.description.lowercase().contains(query.lowercase())
-        }
+    fun inCollection(recipe: RecipeItem, name: String): Boolean = when (name) {
+        "Di bawah Rp10rb" -> recipe.costPerPortion <= 10_000
+        "15 menit jadi" -> recipe.durationMinutes <= 15
+        "Tanpa kompor" -> matchesAllWords("rice cooker", recipe.title, recipe.description) || matchesAllWords("tanpa kompor", recipe.title, recipe.description)
+        else -> recipe.proteinG >= 20 || recipe.category.equals("Tinggi Protein", ignoreCase = true)
     }
+    fun countIn(name: String) = "${recipes.count { inCollection(it, name) }} resep"
+
+    val isSearching = query.isNotBlank() || collection != null
+    val filtered = recipes.filter { r ->
+        matchesAllWords(query, r.title, r.description, r.category, r.author.name, r.ingredients.joinToString(" ") { it.name }) &&
+            (collection == null || inCollection(r, collection.orEmpty()))
+    }
+    val followed = recipes.filter { it.author.id in followedCreatorIds }
+    val feed = followed.ifEmpty { recipes }
+    val creators = recipes.groupBy { it.author.id }.values.map { it.first().author to it.size }
 
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
@@ -120,7 +135,7 @@ fun RecipesHubScreen(
                     query = query,
                     onQueryChange = { query = it },
                     placeholder = "Cari resep atau bahan",
-                    onFilterClick = {}
+                    showFilterButton = false
                 )
             }
 
@@ -152,6 +167,32 @@ fun RecipesHubScreen(
                 }
             }
 
+            if (isSearching) {
+                item {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            if (filtered.isEmpty()) "Belum ada resep yang cocok" else "${filtered.size} resep" + (collection?.let { " · $it" } ?: " ditemukan"),
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                            color = Neutral900,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text(
+                            "Hapus filter",
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                            color = Primary700,
+                            modifier = Modifier.clickable {
+                                query = ""
+                                collection = null
+                            }.padding(8.dp)
+                        )
+                    }
+                }
+                recipeFeed(filtered, bookmarkedRecipeIds, onToggleBookmark, onCreatorClick, onRecipeClick)
+            } else {
             item {
                 PangoraPromoBanner(
                     title = "Masak dari bahan yang ada",
@@ -165,40 +206,40 @@ fun RecipesHubScreen(
 
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(PangoraSpace.Sm)) {
-                    PangoraSectionHeader("Jelajahi koleksi", "Lihat semua", onCollectionsClick)
+                    PangoraSectionHeader("Jelajahi koleksi", "Koleksiku", onCollectionsClick)
                     Row(horizontalArrangement = Arrangement.spacedBy(PangoraSpace.Sm)) {
                         PangoraCollectionCard(
                             title = "Di bawah\nRp10rb",
-                            subtitle = "46 resep",
+                            subtitle = countIn("Di bawah Rp10rb"),
                             imageRes = R.drawable.img_cari_under10k,
                             backgroundColor = Primary100,
-                            onClick = onCollectionsClick,
+                            onClick = { collection = "Di bawah Rp10rb" },
                             modifier = Modifier.weight(1f)
                         )
                         PangoraCollectionCard(
                             title = "15 menit\njadi",
-                            subtitle = "32 resep",
+                            subtitle = countIn("15 menit jadi"),
                             imageRes = R.drawable.img_cari_15min,
                             backgroundColor = Accent100,
-                            onClick = onCollectionsClick,
+                            onClick = { collection = "15 menit jadi" },
                             modifier = Modifier.weight(1f)
                         )
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(PangoraSpace.Sm)) {
                         PangoraCollectionCard(
                             title = "Tanpa\nkompor",
-                            subtitle = "18 resep",
+                            subtitle = countIn("Tanpa kompor"),
                             imageRes = R.drawable.img_cari_no_cook,
                             backgroundColor = Secondary100,
-                            onClick = onCollectionsClick,
+                            onClick = { collection = "Tanpa kompor" },
                             modifier = Modifier.weight(1f)
                         )
                         PangoraCollectionCard(
                             title = "Tinggi\nprotein",
-                            subtitle = "27 resep",
+                            subtitle = countIn("Tinggi protein"),
                             imageRes = R.drawable.img_cari_protein,
                             backgroundColor = SemanticInfoSoft,
-                            onClick = onCollectionsClick,
+                            onClick = { collection = "Tinggi protein" },
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -206,33 +247,15 @@ fun RecipesHubScreen(
             }
 
             item {
-                PangoraSectionHeader("Dari kreator yang kamu ikuti", "Lihat semua", onCollectionsClick)
+                PangoraSectionHeader(if (followed.isEmpty()) "Resep terbaru" else "Dari kreator yang kamu ikuti")
             }
-            items(filtered.take(2), key = { it.id }) { recipe ->
-                PangoraRecipeFeedCard(
-                    title = recipe.title,
-                    authorName = recipe.author.name,
-                    authorInitials = recipe.author.initials,
-                    timeAgo = recipe.timeAgo,
-                    durationText = "${recipe.durationMinutes} mnt",
-                    costFormatted = formatRupiah(recipe.costPerPortion, approx = true),
-                    rating = recipe.rating,
-                    reviewCount = recipe.reviewCount,
-                    recookCount = recipe.recookCount,
-                    commentCount = recipe.commentCount,
-                    imageRes = recipe.imageRes,
-                    bookmarked = recipe.id in bookmarkedRecipeIds,
-                    onBookmarkClick = { onToggleBookmark(recipe.id) },
-                    onAuthorClick = { onCreatorClick(recipe.author.id) },
-                    onClick = { onRecipeClick(recipe.id) }
-                )
-            }
+            recipeFeed(feed, bookmarkedRecipeIds, onToggleBookmark, onCreatorClick, onRecipeClick)
 
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(PangoraSpace.Sm)) {
                     PangoraSectionHeader("Kreator pilihan")
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(PangoraSpace.Md)) {
-                        items(creators, key = { it.id }) { c ->
+                        items(creators, key = { it.first.id }) { (c, count) ->
                             Column(
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 modifier = Modifier.clickable { onCreatorClick(c.id) }
@@ -245,7 +268,7 @@ fun RecipesHubScreen(
                                 }
                                 Spacer(Modifier.height(4.dp))
                                 Text(c.name.removePrefix("Dapur "), style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = Neutral900, textAlign = TextAlign.Center)
-                                Text("${c.recipeCount} resep", style = MaterialTheme.typography.labelSmall, color = Neutral500)
+                                Text("$count resep", style = MaterialTheme.typography.labelSmall, color = Neutral500)
                             }
                         }
                     }
@@ -254,9 +277,9 @@ fun RecipesHubScreen(
 
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(PangoraSpace.Sm)) {
-                    PangoraSectionHeader("Populer minggu ini")
+                    PangoraSectionHeader("Paling sering di-recook")
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(PangoraSpace.Sm)) {
-                        items(recipes.drop(1), key = { it.id }) { recipe ->
+                        items(recipes.sortedByDescending { it.recookCount }.take(6), key = { it.id }) { recipe ->
                             PangoraMenuTile(
                                 title = recipe.title,
                                 priceFormatted = formatRupiah(recipe.costPerPortion),
@@ -268,6 +291,7 @@ fun RecipesHubScreen(
                     }
                 }
             }
+            }
         }
 
         PangoraFab(
@@ -278,6 +302,35 @@ fun RecipesHubScreen(
                 .align(Alignment.BottomEnd)
                 .navigationBarsPadding()
                 .padding(end = PangoraSpace.Lg, bottom = 90.dp)
+        )
+    }
+}
+
+private fun LazyListScope.recipeFeed(
+    recipes: List<RecipeItem>,
+    bookmarkedRecipeIds: Set<String>,
+    onToggleBookmark: (String) -> Unit,
+    onCreatorClick: (String) -> Unit,
+    onRecipeClick: (String) -> Unit
+) {
+    items(recipes, key = { "feed_${it.id}" }) { recipe ->
+        PangoraRecipeFeedCard(
+            title = recipe.title,
+            authorName = recipe.author.name,
+            authorInitials = recipe.author.initials,
+            timeAgo = recipe.timeAgo,
+            durationText = "${recipe.durationMinutes} mnt",
+            costFormatted = formatRupiah(recipe.costPerPortion, approx = true),
+            rating = recipe.rating,
+            reviewCount = recipe.reviewCount,
+            recookCount = recipe.recookCount,
+            commentCount = recipe.commentCount,
+            imageRes = recipe.imageRes,
+            photoUrl = recipe.photoUrl,
+            bookmarked = recipe.id in bookmarkedRecipeIds,
+            onBookmarkClick = { onToggleBookmark(recipe.id) },
+            onAuthorClick = { onCreatorClick(recipe.author.id) },
+            onClick = { onRecipeClick(recipe.id) }
         )
     }
 }

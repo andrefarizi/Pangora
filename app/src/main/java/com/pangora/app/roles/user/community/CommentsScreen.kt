@@ -1,5 +1,6 @@
 package com.pangora.app.roles.user.community
 
+import com.pangora.app.core.designsystem.theme.Neutral200
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -70,8 +71,10 @@ import com.pangora.app.core.model.CommentItem
 @Composable
 fun CommentsScreen(
     recipeTitle: String,
-    comments: List<CommentItem>,
-    onAddComment: (String) -> Unit,
+    comments: List<CommentItem>?,
+    isBusy: Boolean,
+    onAddComment: (text: String, parentId: String?, onSuccess: () -> Unit) -> Unit,
+    onReport: (comment: CommentItem, reason: String, onSuccess: () -> Unit) -> Unit,
     onToggleLike: (String) -> Unit,
     onBackClick: () -> Unit
 ) {
@@ -81,7 +84,7 @@ fun CommentsScreen(
     var reportTarget by remember { mutableStateOf<CommentItem?>(null) }
     var showReportSent by remember { mutableStateOf(false) }
 
-    val displayList = if (tabIndex == 1) comments.sortedByDescending { it.likes } else comments
+    val displayList = comments.orEmpty().let { list -> if (tabIndex == 1) list.sortedByDescending { it.likes } else list }
 
     Column(
         modifier = Modifier
@@ -108,6 +111,15 @@ fun CommentsScreen(
         ) {
             item {
                 Text(recipeTitle, style = MaterialTheme.typography.labelMedium, color = Neutral500)
+            }
+            if (displayList.isEmpty()) {
+                item {
+                    Text(
+                        if (comments == null) "Memuat komentar…" else "Belum ada komentar. Jadilah yang pertama!",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Neutral500
+                    )
+                }
             }
             items(displayList, key = { it.id }) { cm ->
                 Surface(shape = PangoraRadius.ShapeLg, color = Neutral0, modifier = Modifier.fillMaxWidth()) {
@@ -192,12 +204,10 @@ fun CommentsScreen(
                 }
                 IconButton(
                     onClick = {
-                        if (draft.isNotBlank()) {
-                            onAddComment(draft.trim())
-                            draft = ""
-                        }
+                        if (draft.isNotBlank()) onAddComment(draft.trim(), null) { draft = "" }
                     },
-                    modifier = Modifier.size(46.dp).clip(CircleShape).background(Primary600)
+                    enabled = !isBusy && draft.isNotBlank(),
+                    modifier = Modifier.size(46.dp).clip(CircleShape).background(if (draft.isBlank() || isBusy) Neutral200 else Primary600)
                 ) {
                     PangoraIcon(PangoraIcons.Send, contentDescription = "Kirim", tint = Neutral0, size = 20.dp)
                 }
@@ -210,7 +220,7 @@ fun CommentsScreen(
         var replyText by remember { mutableStateOf("") }
         ModalBottomSheet(onDismissRequest = { replyTarget = null }, containerColor = Neutral0, shape = PangoraRadius.ShapeXl) {
             Column(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = PangoraSpace.Lg).padding(bottom = PangoraSpace.Xl),
+                modifier = Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(horizontal = PangoraSpace.Lg).padding(bottom = PangoraSpace.Lg),
                 verticalArrangement = Arrangement.spacedBy(PangoraSpace.Md)
             ) {
                 Text("Balas komentar", style = MaterialTheme.typography.titleLarge, color = Neutral900)
@@ -218,11 +228,8 @@ fun CommentsScreen(
                 PangoraTextField(value = replyText, onValueChange = { replyText = it }, placeholder = "Tulis balasanmu...", singleLine = false, minLines = 3)
                 PangoraPrimaryButton(
                     text = "Kirim Balasan",
-                    enabled = replyText.isNotBlank(),
-                    onClick = {
-                        onAddComment("@${target.handle.removePrefix("@")} $replyText")
-                        replyTarget = null
-                    }
+                    enabled = replyText.isNotBlank() && !isBusy,
+                    onClick = { onAddComment(replyText.trim(), target.id) { replyTarget = null } }
                 )
             }
         }
@@ -234,7 +241,7 @@ fun CommentsScreen(
         val reasons = listOf("Spam atau promosi", "Kata kasar atau menghina", "Informasi menyesatkan", "Lainnya")
         ModalBottomSheet(onDismissRequest = { reportTarget = null }, containerColor = Neutral0, shape = PangoraRadius.ShapeXl) {
             Column(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = PangoraSpace.Lg).padding(bottom = PangoraSpace.Xl),
+                modifier = Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(horizontal = PangoraSpace.Lg).padding(bottom = PangoraSpace.Lg),
                 verticalArrangement = Arrangement.spacedBy(PangoraSpace.Md)
             ) {
                 Text("Laporkan komentar", style = MaterialTheme.typography.titleLarge, color = Neutral900)
@@ -253,8 +260,10 @@ fun CommentsScreen(
                 PangoraDangerButton(
                     text = "Kirim Laporan",
                     onClick = {
-                        reportTarget = null
-                        showReportSent = true
+                        onReport(target, selectedReason) {
+                            reportTarget = null
+                            showReportSent = true
+                        }
                     }
                 )
             }

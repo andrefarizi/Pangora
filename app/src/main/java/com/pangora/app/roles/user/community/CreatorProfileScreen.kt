@@ -1,5 +1,6 @@
 package com.pangora.app.roles.user.community
 
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -63,14 +64,20 @@ import com.pangora.app.core.model.RecipeItem
 @Composable
 fun CreatorProfileScreen(
     creator: CreatorItem,
+    isOwnProfile: Boolean,
+    isBusy: Boolean,
     isFollowed: Boolean,
     recipes: List<RecipeItem>,
     onToggleFollow: () -> Unit,
-    onMessageSent: (String) -> Unit,
+    onSendMessage: (text: String, onSuccess: () -> Unit) -> Unit,
     onRecipeClick: (String) -> Unit,
     onBackClick: () -> Unit
 ) {
     var tabIndex by remember { mutableIntStateOf(0) }
+    val shown = when (tabIndex) {
+        1 -> recipes.sortedByDescending { it.recookCount }
+        else -> recipes
+    }
     var showMessageSheet by remember { mutableStateOf(false) }
 
     Column(
@@ -99,16 +106,16 @@ fun CreatorProfileScreen(
                             Text(creator.initials, style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.ExtraBold), color = Primary700)
                         }
                         Text(creator.name, style = MaterialTheme.typography.headlineSmall, color = Neutral900)
-                        Text("${creator.handle} · Kreator sejak ${creator.joinedYear}", style = MaterialTheme.typography.bodySmall, color = Neutral500)
-                        Text(creator.bio, style = MaterialTheme.typography.bodySmall, color = Neutral500, textAlign = TextAlign.Center)
+                        Text(listOfNotNull(creator.handle.ifBlank { null }, creator.joinedYear.ifBlank { null }?.let { "Kreator sejak $it" }).joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = Neutral500)
+                        if (creator.bio.isNotBlank()) Text(creator.bio, style = MaterialTheme.typography.bodySmall, color = Neutral500, textAlign = TextAlign.Center)
                         Spacer(Modifier.height(4.dp))
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                            CreatorStat("${creator.recipeCount}", "Resep")
+                            CreatorStat("${maxOf(creator.recipeCount, recipes.size)}", "Resep")
                             CreatorStat(creator.followerCountLabel, "Pengikut")
                             CreatorStat("${creator.recookCount}", "Recook")
                         }
                         Spacer(Modifier.height(4.dp))
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(PangoraSpace.Sm)) {
+                        if (!isOwnProfile) Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(PangoraSpace.Sm)) {
                             if (isFollowed) {
                                 PangoraOutlinedButton(
                                     text = "Diikuti",
@@ -133,19 +140,23 @@ fun CreatorProfileScreen(
             }
             item {
                 PangoraSegmentedControl(
-                    options = listOf("Resep", "Populer", "Koleksi"),
+                    options = listOf("Terbaru", "Populer"),
                     selectedIndex = tabIndex,
                     onOptionSelected = { tabIndex = it }
                 )
             }
-            items(recipes, key = { it.id }) { recipe ->
+            if (shown.isEmpty()) {
+                item { Text("Belum ada resep yang terbit.", style = MaterialTheme.typography.bodyMedium, color = Neutral500) }
+            }
+            items(shown, key = { it.id }) { recipe ->
                 PangoraMenuCard(
                     title = recipe.title,
                     priceFormatted = formatRupiah(recipe.costPerPortion, approx = true),
                     metaText = "${recipe.durationMinutes} mnt · ${recipe.recookCount} recook",
-                    badgeText = "Hemat",
+                    badgeText = recipe.category.ifBlank { "Resep" },
                     badgeTone = BadgeTone.Green,
                     imageRes = recipe.imageRes,
+                    photoUrl = recipe.photoUrl,
                     onClick = { onRecipeClick(recipe.id) }
                 )
             }
@@ -157,7 +168,7 @@ fun CreatorProfileScreen(
         var msg by remember { mutableStateOf("") }
         ModalBottomSheet(onDismissRequest = { showMessageSheet = false }, containerColor = Neutral0, shape = PangoraRadius.ShapeXl) {
             Column(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = PangoraSpace.Lg).padding(bottom = PangoraSpace.Xl),
+                modifier = Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(horizontal = PangoraSpace.Lg).padding(bottom = PangoraSpace.Lg),
                 verticalArrangement = Arrangement.spacedBy(PangoraSpace.Md)
             ) {
                 Text("Kirim pesan ke kreator", style = MaterialTheme.typography.titleLarge, color = Neutral900)
@@ -165,11 +176,8 @@ fun CreatorProfileScreen(
                 PangoraTextField(value = msg, onValueChange = { msg = it }, placeholder = "Halo kak, mau tanya soal resep...", singleLine = false, minLines = 3)
                 PangoraPrimaryButton(
                     text = "Kirim Pesan",
-                    enabled = msg.isNotBlank(),
-                    onClick = {
-                        onMessageSent("Pesan terkirim ke ${creator.name}")
-                        showMessageSheet = false
-                    }
+                    enabled = msg.isNotBlank() && !isBusy,
+                    onClick = { onSendMessage(msg.trim()) { showMessageSheet = false } }
                 )
             }
         }

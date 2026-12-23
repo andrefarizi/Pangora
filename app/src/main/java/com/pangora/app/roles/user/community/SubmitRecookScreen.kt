@@ -1,5 +1,14 @@
 package com.pangora.app.roles.user.community
 
+import com.pangora.app.core.designsystem.components.PangoraIcon
+import com.pangora.app.core.designsystem.components.PangoraIcons
+import com.pangora.app.core.data.formatRupiah
+import com.pangora.app.core.designsystem.theme.Neutral200
+import com.pangora.app.core.designsystem.theme.Accent500
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.clickable
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -40,13 +49,17 @@ import com.pangora.app.core.model.RecipeItem
 @Composable
 fun SubmitRecookScreen(
     recipe: RecipeItem,
+    initialRating: Int,
+    photoUrl: String?,
+    isBusy: Boolean,
+    onPickPhoto: () -> Unit,
     onBackClick: () -> Unit,
-    onSubmit: () -> Unit
+    onSubmit: (caption: String, rating: Int) -> Unit
 ) {
-    var hasPhoto by remember { mutableStateOf(false) }
-    var selectedMood by remember { mutableStateOf("Enak banget") }
-    var note by remember { mutableStateOf("") }
-    var cost by remember { mutableStateOf(recipe.costPerPortion.toString()) }
+    var rating by rememberSaveable { mutableIntStateOf(initialRating) }
+    var selectedMood by rememberSaveable { mutableStateOf("Enak banget") }
+    var note by rememberSaveable { mutableStateOf("") }
+    var cost by rememberSaveable { mutableStateOf(recipe.costPerPortion.toString()) }
 
     Column(
         modifier = Modifier
@@ -66,11 +79,23 @@ fun SubmitRecookScreen(
         ) {
             Text(recipe.title, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = Neutral900)
             PangoraUploadBox(
-                label = if (hasPhoto) "Foto hasil masak dipilih" else "Unggah foto hasil masakmu",
-                subtitle = "Biar makin menginspirasi teman lain",
-                onClick = { hasPhoto = !hasPhoto }
+                label = "Unggah foto hasil masakmu",
+                subtitle = "Wajib ada foto supaya recook bisa dikirim",
+                photoUrl = photoUrl,
+                onClick = onPickPhoto
             )
             Text("Bagaimana hasilnya?", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = Neutral900)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                (1..5).forEach { value ->
+                    PangoraIcon(
+                        icon = PangoraIcons.Star,
+                        contentDescription = "$value bintang",
+                        tint = if (value <= rating) Accent500 else Neutral200,
+                        size = 36.dp,
+                        modifier = Modifier.clickable { rating = value }
+                    )
+                }
+            }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("😋" to "Enak banget", "👍" to "Pas di budget", "⚡" to "Gampang dibuat", "🔥" to "Bikin nagih").forEach { (emoji, label) ->
                     PangoraReactionPill(emoji, label, selected = selectedMood == label, onClick = { selectedMood = label })
@@ -93,7 +118,19 @@ fun SubmitRecookScreen(
             )
         }
         Box(modifier = Modifier.padding(PangoraSpace.Lg)) {
-            PangoraPrimaryButton(text = "Kirim Recook", onClick = onSubmit)
+            PangoraPrimaryButton(
+                text = when {
+                    isBusy -> "Mengirim…"
+                    photoUrl == null -> "Tambahkan foto dulu"
+                    rating == 0 -> "Pilih bintang dulu"
+                    else -> "Kirim Recook"
+                },
+                enabled = photoUrl != null && rating > 0 && !isBusy,
+                onClick = {
+                    val spent = cost.toIntOrNull()?.takeIf { it > 0 }?.let { "Biaya ${formatRupiah(it)}" }
+                    onSubmit(listOfNotNull(selectedMood, spent, note.trim().ifBlank { null }).joinToString(" · "), rating)
+                }
+            )
         }
     }
 }
