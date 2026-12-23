@@ -1,5 +1,24 @@
 import { NextFunction, Request, Response } from 'express';
-import { ZodError } from 'zod';
+import { z, ZodError, ZodIssueCode } from 'zod';
+
+// Pesan bawaan zod berbahasa Inggris, padahal tampil langsung ke pengguna.
+z.setErrorMap((issue, ctx) => {
+  switch (issue.code) {
+    case ZodIssueCode.invalid_type:
+      return { message: issue.received === 'undefined' ? 'wajib diisi' : 'isian tidak sesuai' };
+    case ZodIssueCode.too_small:
+      if (issue.type === 'string') return { message: Number(issue.minimum) <= 1 ? 'wajib diisi' : `minimal ${issue.minimum} karakter` };
+      return { message: `minimal ${issue.minimum}` };
+    case ZodIssueCode.too_big:
+      return { message: issue.type === 'string' ? `maksimal ${issue.maximum} karakter` : `maksimal ${issue.maximum}` };
+    case ZodIssueCode.invalid_string:
+      return { message: 'formatnya tidak valid' };
+    case ZodIssueCode.invalid_enum_value:
+      return { message: 'pilihan tidak dikenal' };
+    default:
+      return { message: ctx.defaultError };
+  }
+});
 
 export class HttpError extends Error {
   status: number;
