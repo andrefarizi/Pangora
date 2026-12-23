@@ -1,5 +1,9 @@
 package com.pangora.app.roles.creator.dashboard
 
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.pangora.app.core.designsystem.components.PangoraPhoto
+import com.pangora.app.core.model.RecipeDraft
+import com.pangora.app.core.model.CreatorStats
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -67,20 +71,30 @@ import com.pangora.app.core.model.RecipeItem
 @Composable
 fun CreatorDashboardScreen(
     creatorName: String,
+    creatorInitials: String,
+    stats: CreatorStats,
+    draft: RecipeDraft,
     recipes: List<RecipeItem>,
     activities: List<CreatorActivityEntry>,
     onBackClick: () -> Unit,
     onPublicProfileClick: () -> Unit,
     onSettingsClick: () -> Unit,
+    onContinueDraftClick: () -> Unit,
     onRecipeClick: (String) -> Unit,
     onWriteRecipeClick: () -> Unit
 ) {
-    var tabIndex by remember { mutableIntStateOf(0) }
+    var tabIndex by rememberSaveable { mutableIntStateOf(0) }
+    val published = recipes.filter { it.status == "Terbit" }
+    val unpublished = recipes.filter { it.status != "Terbit" }
+    val recooks = activities.filter { it.isRecook }
+    val hasLocalDraft = !draft.isEmpty
     val filteredRecipes = when (tabIndex) {
-        0 -> recipes.filter { it.status == "Terbit" }
-        1 -> recipes.filter { it.status == "Draf" }
-        else -> recipes
+        0 -> published
+        1 -> unpublished
+        else -> emptyList()
     }
+    // Lima resep dengan penayangan terbanyak, dari angka yang tercatat di server.
+    val topViewed = published.sortedByDescending { it.viewsCount }.take(5)
 
     Box(modifier = Modifier.fillMaxSize().background(Neutral50)) {
         Column(
@@ -115,11 +129,11 @@ fun CreatorDashboardScreen(
                             modifier = Modifier.size(48.dp).clip(CircleShape).background(Primary100),
                             contentAlignment = Alignment.Center
                         ) {
-                            Text("RP", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = Primary700)
+                            Text(creatorInitials, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = Primary700)
                         }
                         Column(modifier = Modifier.weight(1f)) {
                             Text(creatorName, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = Neutral900)
-                            Text("Kreator · 4 resep terbit", style = MaterialTheme.typography.bodySmall, color = Neutral500)
+                            Text("Kreator · ${stats.publishedRecipes} resep terbit", style = MaterialTheme.typography.bodySmall, color = Neutral500)
                         }
                         Text(
                             text = "Profil publik",
@@ -133,15 +147,15 @@ fun CreatorDashboardScreen(
                 // 4 Colored-Bar Stat Tiles
                 item {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        PangoraNutritionStatTile("Dilihat", "4,3rb", Primary500, Modifier.weight(1f))
-                        PangoraNutritionStatTile("Disimpan", "290", Accent500, Modifier.weight(1f))
-                        PangoraNutritionStatTile("Recook", "52", Secondary500, Modifier.weight(1f))
-                        PangoraNutritionStatTile("Pengikut", "118", SemanticInfo, Modifier.weight(1f))
+                        PangoraNutritionStatTile("Dilihat", formatCount(stats.totalViews), Primary500, Modifier.weight(1f))
+                        PangoraNutritionStatTile("Disimpan", formatCount(stats.totalSaves), Accent500, Modifier.weight(1f))
+                        PangoraNutritionStatTile("Recook", formatCount(stats.totalRecooks), Secondary500, Modifier.weight(1f))
+                        PangoraNutritionStatTile("Pengikut", formatCount(stats.followers), SemanticInfo, Modifier.weight(1f))
                     }
                 }
 
-                // 7-day views bar chart
-                item {
+                // Resep yang paling banyak dilihat
+                if (topViewed.isNotEmpty()) item {
                     Surface(shape = PangoraRadius.ShapeXl, color = Neutral0, modifier = Modifier.fillMaxWidth()) {
                         Column(modifier = Modifier.padding(PangoraSpace.Lg)) {
                             Row(
@@ -149,14 +163,14 @@ fun CreatorDashboardScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text("Dilihat 7 hari terakhir", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = Neutral900)
-                                Text("Naik 18%", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = Primary700)
+                                Text("Paling banyak dilihat", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = Neutral900)
                             }
                             Spacer(Modifier.height(PangoraSpace.Md))
                             PangoraWeeklyBarChart(
-                                labels = listOf("Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"),
-                                values = listOf(42f, 55f, 38f, 64f, 72f, 94f, 68f),
-                                highlightedIndex = 5
+                                labels = topViewed.map { it.title.split(" ").take(2).joinToString(" ").take(10) },
+                                values = topViewed.map { it.viewsCount.toFloat() },
+                                highlightedIndex = 0,
+                                topLabels = topViewed.map { formatCount(it.viewsCount) }
                             )
                         }
                     }
@@ -165,12 +179,31 @@ fun CreatorDashboardScreen(
                 // Tabs: Terbit / Draf / Recook
                 item {
                     PangoraSegmentedControl(
-                        options = listOf("Terbit (3)", "Draf (1)", "Recook (5)"),
+                        options = listOf("Terbit (${published.size})", "Draf (${unpublished.size + if (hasLocalDraft) 1 else 0})", "Recook (${recooks.size})"),
                         selectedIndex = tabIndex,
                         onOptionSelected = { tabIndex = it }
                     )
                 }
 
+                if (tabIndex == 1 && hasLocalDraft) item {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth().clip(PangoraRadius.ShapeLg).clickable(onClick = onContinueDraftClick),
+                        shape = PangoraRadius.ShapeLg,
+                        color = Primary50
+                    ) {
+                        Column(modifier = Modifier.padding(PangoraSpace.Md), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(draft.title.ifBlank { "Resep tanpa judul" }, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = Neutral900)
+                            Text("Draf di HP ini · ketuk untuk melanjutkan", style = MaterialTheme.typography.labelSmall, color = Primary700)
+                        }
+                    }
+                }
+                if ((tabIndex == 0 && published.isEmpty()) || (tabIndex == 1 && unpublished.isEmpty() && !hasLocalDraft) || (tabIndex == 2 && recooks.isEmpty())) item {
+                    Text(
+                        listOf("Belum ada resep yang terbit.", "Tidak ada draf atau resep yang sedang ditinjau.", "Belum ada yang memasak ulang resepmu.")[tabIndex],
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Neutral500
+                    )
+                }
                 items(filteredRecipes, key = { it.id }) { recipe ->
                     Surface(
                         modifier = Modifier.fillMaxWidth().clip(PangoraRadius.ShapeLg).clickable { onRecipeClick(recipe.id) },
@@ -182,32 +215,38 @@ fun CreatorDashboardScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(PangoraSpace.Sm)
                         ) {
-                            Image(
-                                painter = painterResource(id = recipe.imageRes),
+                            PangoraPhoto(
+                                photoUrl = recipe.photoUrl,
+                                imageRes = recipe.imageRes,
                                 contentDescription = recipe.title,
                                 modifier = Modifier.size(64.dp).clip(PangoraRadius.ShapeMd),
                                 contentScale = ContentScale.Crop
                             )
                             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                 Text(recipe.title, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = Neutral900, maxLines = 2)
-                                PangoraBadge(recipe.status, if (recipe.status == "Terbit") BadgeTone.Green else BadgeTone.Neutral)
+                                PangoraBadge(recipe.status, when (recipe.status) {
+                                    "Terbit" -> BadgeTone.Green
+                                    "Ditinjau" -> BadgeTone.Yellow
+                                    else -> BadgeTone.Neutral
+                                })
                                 Text(
                                     if (recipe.status == "Terbit") "${recipe.viewsLabel} dilihat · ${recipe.savesCount} disimpan · ${recipe.recookCount} recook"
-                                    else "Terakhir diedit kemarin",
+                                    else if (recipe.status == "Ditinjau") "Menunggu moderator" else recipe.timeAgo,
                                     style = MaterialTheme.typography.labelSmall,
                                     color = Neutral500
                                 )
                             }
-                            PangoraIcon(PangoraIcons.Ellipsis, contentDescription = null, tint = Neutral500, size = 20.dp)
+                            PangoraIcon(PangoraIcons.ChevronRight, contentDescription = null, tint = Neutral500, size = 20.dp)
                         }
                     }
                 }
 
                 // Recent activity
                 item {
-                    PangoraSectionHeader("Aktivitas terbaru", "Lihat semua", onPublicProfileClick)
+                    PangoraSectionHeader(if (tabIndex == 2) "Recook resepmu" else "Aktivitas terbaru")
+                    if (activities.isEmpty()) Text("Belum ada aktivitas di resepmu.", style = MaterialTheme.typography.bodyMedium, color = Neutral500)
                 }
-                items(activities, key = { it.id }) { act ->
+                items(if (tabIndex == 2) recooks else activities, key = { "act_${it.id}" }) { act ->
                     Surface(
                         shape = PangoraRadius.ShapeLg,
                         color = if (act.isUnread) Primary50 else Neutral0,
@@ -254,3 +293,6 @@ fun CreatorDashboardScreen(
         )
     }
 }
+
+private fun formatCount(value: Int): String =
+    if (value < 1_000) value.toString() else "%.1frb".format(value / 1_000f).replace('.', ',').replace(",0rb", "rb")

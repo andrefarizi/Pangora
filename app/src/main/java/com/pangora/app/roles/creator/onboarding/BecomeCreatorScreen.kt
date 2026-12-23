@@ -54,10 +54,11 @@ import com.pangora.app.core.designsystem.theme.Primary600
 /** Figma 12.1 Jadi Kreator */
 @Composable
 fun BecomeCreatorScreen(
+    isBusy: Boolean,
     onBackClick: () -> Unit,
     onStartCreatorClick: () -> Unit
 ) {
-    var agreed by remember { mutableStateOf(true) }
+    var agreed by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
@@ -133,7 +134,7 @@ fun BecomeCreatorScreen(
         Box(modifier = Modifier.padding(PangoraSpace.Lg)) {
             PangoraPrimaryButton(
                 text = "Mulai Jadi Kreator",
-                enabled = agreed,
+                enabled = agreed && !isBusy,
                 onClick = onStartCreatorClick
             )
         }

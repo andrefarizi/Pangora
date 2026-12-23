@@ -1,5 +1,10 @@
 package com.pangora.app.roles.creator.recipe_editor
 
+import com.pangora.app.data.mapper.resolveDrawableKey
+import com.pangora.app.data.mapper.drawableKeyForTitle
+import com.pangora.app.core.model.DraftStep
+import com.pangora.app.core.model.DraftIngredient
+import com.pangora.app.core.model.RecipeDraft
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -77,16 +82,24 @@ import com.pangora.app.core.model.IngredientItem
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun WriteRecipeInfoScreen(
+    draft: RecipeDraft,
+    isBusy: Boolean,
+    onDraftChange: (RecipeDraft) -> Unit,
+    onPickPhoto: () -> Unit,
     onBackClick: () -> Unit,
     onSaveDraftClick: () -> Unit,
-    onNextClick: (title: String, duration: Int) -> Unit
+    onNextClick: () -> Unit
 ) {
-    var title by remember { mutableStateOf("Tumis Bayam Tempe + Telur Dadar") }
-    var story by remember { mutableStateOf("Resep andalan akhir bulan yang super gampang dan bergizi.") }
-    var category by remember { mutableStateOf("Hemat") }
-    var difficulty by remember { mutableStateOf("Mudah") }
-    var durationText by remember { mutableStateOf("20") }
-    var hasPhoto by remember { mutableStateOf(true) }
+    // Teks disimpan lokal supaya kursor tidak melompat, lalu diteruskan ke draf di setiap ketikan.
+    var title by remember { mutableStateOf(draft.title) }
+    var story by remember { mutableStateOf(draft.story) }
+    var durationText by remember { mutableStateOf(if (draft.durationMinutes > 0) draft.durationMinutes.toString() else "") }
+    val duration = durationText.toIntOrNull() ?: 0
+    val missing = when {
+        title.trim().length < 2 -> "Isi judul resep dulu"
+        duration !in 1..300 -> "Isi waktu masak 1–300 menit"
+        else -> null
+    }
 
     Column(
         modifier = Modifier
@@ -119,23 +132,32 @@ fun WriteRecipeInfoScreen(
             PangoraUploadBox(
                 label = "Foto utama masakan",
                 subtitle = "Foto terang dan jelas",
-                previewImage = if (hasPhoto) R.drawable.img_menu_tumis_bayam_tempe_telur else null,
-                onClick = { hasPhoto = !hasPhoto }
+                photoUrl = draft.photoUrl,
+                onClick = onPickPhoto
             )
-            PangoraTextField(value = title, onValueChange = { title = it }, label = "Judul resep", placeholder = "Contoh: Cah Kangkung Bawang")
-            PangoraTextField(value = story, onValueChange = { story = it }, label = "Cerita singkat", singleLine = false, minLines = 3)
+            PangoraTextField(value = title, onValueChange = {
+                title = it.take(160)
+                onDraftChange(draft.copy(title = title))
+            }, label = "Judul resep", placeholder = "Contoh: Cah Kangkung Bawang")
+            PangoraTextField(value = story, onValueChange = {
+                story = it
+                onDraftChange(draft.copy(story = it))
+            }, label = "Cerita singkat", singleLine = false, minLines = 3)
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("Kategori", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), color = Neutral900)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf("Hemat", "Tinggi Protein", "Sayur", "Sarapan").forEach { c ->
-                        PangoraChip(c, category == c, { category = c })
+                        PangoraChip(c, draft.category == c, { onDraftChange(draft.copy(category = c)) })
                     }
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(PangoraSpace.Sm)) {
                 PangoraTextField(
                     value = durationText,
-                    onValueChange = { durationText = it.filter { c -> c.isDigit() } },
+                    onValueChange = {
+                        durationText = it.filter { c -> c.isDigit() }.take(3)
+                        onDraftChange(draft.copy(durationMinutes = durationText.toIntOrNull() ?: 0))
+                    },
                     label = "Waktu masak (mnt)",
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.weight(1f)
@@ -144,7 +166,7 @@ fun WriteRecipeInfoScreen(
                     Text("Tingkat", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), color = Neutral900)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf("Mudah", "Sedang").forEach { d ->
-                            PangoraChip(d, difficulty == d, { difficulty = d })
+                            PangoraChip(d, draft.difficulty == d, { onDraftChange(draft.copy(difficulty = d)) })
                         }
                     }
                 }
@@ -152,8 +174,9 @@ fun WriteRecipeInfoScreen(
         }
         Box(modifier = Modifier.padding(PangoraSpace.Lg)) {
             PangoraPrimaryButton(
-                text = "Lanjut ke Bahan",
-                onClick = { onNextClick(title.ifBlank { "Resep Baru" }, durationText.toIntOrNull() ?: 20) }
+                text = missing ?: "Lanjut ke Bahan",
+                enabled = missing == null && !isBusy,
+                onClick = onNextClick
             )
         }
     }
@@ -163,28 +186,20 @@ fun WriteRecipeInfoScreen(
  * Implements Figma frames:
  * - 12.4 Tulis Resep – Bahan
  * - 12.4s Sheet · Tambah Bahan
- * - 12.4k Sheet · Tambah Kelompok
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun WriteRecipeIngredientsScreen(
+    draft: RecipeDraft,
+    onDraftChange: (RecipeDraft) -> Unit,
     onBackClick: () -> Unit,
-    onNextClick: (totalCost: Int, portions: Int) -> Unit
+    onNextClick: () -> Unit
 ) {
-    var portions by remember { mutableIntStateOf(2) }
-    val groups = remember { mutableStateListOf("Bahan utama", "Bumbu") }
-    val ingredients = remember {
-        mutableStateListOf(
-            IngredientItem("wi1", "Bayam segar", "1 ikat", 3_000, "Bahan utama"),
-            IngredientItem("wi2", "Tempe", "1/2 papan", 3_000, "Bahan utama"),
-            IngredientItem("wi3", "Telur ayam", "2 butir", 5_000, "Bahan utama"),
-            IngredientItem("wi4", "Bawang & cabai", "secukupnya", 2_000, "Bumbu")
-        )
-    }
+    val portions = draft.portions
+    val ingredients = draft.filledIngredients
     var showAddIngredient by remember { mutableStateOf(false) }
-    var showAddGroup by remember { mutableStateOf(false) }
-    val totalCost = ingredients.sumOf { it.estimatedPrice }
-    val costPerPortion = if (portions > 0) totalCost / portions else totalCost
+    val totalCost = draft.totalCost
+    val costPerPortion = draft.costPerPortion
 
     Column(
         modifier = Modifier
@@ -209,43 +224,35 @@ fun WriteRecipeIngredientsScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text("Bahan untuk", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = Neutral900)
-                PangoraStepper(value = portions, onValueChange = { portions = it })
+                PangoraStepper(value = portions, onValueChange = { onDraftChange(draft.copy(portions = it.coerceIn(1, 20))) })
             }
 
-            groups.forEach { groupName ->
-                val groupItems = ingredients.filter { it.group == groupName }
+            if (ingredients.isEmpty()) {
+                Text("Belum ada bahan. Tambahkan bahan pertama resepmu.", style = MaterialTheme.typography.bodyMedium, color = Neutral500)
+            } else {
                 Surface(shape = PangoraRadius.ShapeLg, color = Neutral0, modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(PangoraSpace.Md), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(groupName, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = Neutral900)
-                        groupItems.forEach { ing ->
+                        ingredients.forEachIndexed { idx, ing ->
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(ing.name, style = MaterialTheme.typography.bodyMedium, color = Neutral900)
-                                    Text("${ing.amount} · ${formatRupiah(ing.estimatedPrice)}", style = MaterialTheme.typography.labelSmall, color = Neutral500)
+                                    Text("${ing.amount.ifBlank { "secukupnya" }} · ${formatRupiah(ing.price)}", style = MaterialTheme.typography.labelSmall, color = Neutral500)
                                 }
-                                IconButton(onClick = { ingredients.remove(ing) }) {
-                                    PangoraIcon(PangoraIcons.Trash2, null, tint = SemanticError, size = 18.dp)
+                                IconButton(onClick = { onDraftChange(draft.copy(ingredients = ingredients.filterIndexed { i, _ -> i != idx })) }) {
+                                    PangoraIcon(PangoraIcons.Trash2, "Hapus ${ing.name}", tint = SemanticError, size = 18.dp)
                                 }
                             }
-                            HorizontalDivider(color = Neutral100)
+                            if (idx < ingredients.lastIndex) HorizontalDivider(color = Neutral100)
                         }
                     }
                 }
             }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(PangoraSpace.Sm)) {
-                PangoraOutlinedButton(
-                    text = "Tambah Bahan",
-                    leadingIcon = PangoraIcons.Plus,
-                    onClick = { showAddIngredient = true },
-                    modifier = Modifier.weight(1f)
-                )
-                PangoraOutlinedButton(
-                    text = "Tambah Kelompok",
-                    onClick = { showAddGroup = true },
-                    modifier = Modifier.weight(1f)
-                )
-            }
+            PangoraOutlinedButton(
+                text = "Tambah Bahan",
+                leadingIcon = PangoraIcons.Plus,
+                onClick = { showAddIngredient = true }
+            )
 
             Surface(shape = PangoraRadius.ShapeXl, color = Primary50, modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(PangoraSpace.Md), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -257,14 +264,18 @@ fun WriteRecipeIngredientsScreen(
                         Text("Perkiraan per porsi", style = MaterialTheme.typography.bodyMedium, color = Neutral500)
                         Text(formatRupiah(costPerPortion, approx = true), style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold), color = Primary700)
                     }
-                    if (costPerPortion <= 10_000) {
+                    if (ingredients.isNotEmpty() && costPerPortion <= 10_000) {
                         PangoraBadge("Masuk kategori di bawah Rp10rb", BadgeTone.Green)
                     }
                 }
             }
         }
         Box(modifier = Modifier.padding(PangoraSpace.Lg)) {
-            PangoraPrimaryButton(text = "Lanjut ke Langkah", onClick = { onNextClick(totalCost, portions) })
+            PangoraPrimaryButton(
+                text = if (ingredients.isEmpty()) "Tambahkan bahan dulu" else "Lanjut ke Langkah",
+                enabled = ingredients.isNotEmpty(),
+                onClick = onNextClick
+            )
         }
     }
 
@@ -272,22 +283,22 @@ fun WriteRecipeIngredientsScreen(
     if (showAddIngredient) {
         var name by remember { mutableStateOf("") }
         var qty by remember { mutableStateOf("") }
-        var price by remember { mutableStateOf("2000") }
+        var price by remember { mutableStateOf("") }
         ModalBottomSheet(onDismissRequest = { showAddIngredient = false }, containerColor = Neutral0, shape = PangoraRadius.ShapeXl) {
             Column(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = PangoraSpace.Lg).padding(bottom = PangoraSpace.Xl),
+                modifier = Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(horizontal = PangoraSpace.Lg).padding(bottom = PangoraSpace.Lg),
                 verticalArrangement = Arrangement.spacedBy(PangoraSpace.Md)
             ) {
                 Text("Tambah bahan", style = MaterialTheme.typography.titleLarge, color = Neutral900)
                 Text("Isi nama bahan, takaran, dan perkiraan harganya.", style = MaterialTheme.typography.bodySmall, color = Neutral500)
                 PangoraTextField(name, { name = it }, label = "Nama bahan", placeholder = "Contoh: Tahu putih")
                 PangoraTextField(qty, { qty = it }, label = "Takaran", placeholder = "Contoh: 2 potong")
-                PangoraTextField(price, { price = it.filter { c -> c.isDigit() } }, label = "Perkiraan harga", prefix = "Rp ", keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                PangoraTextField(price, { price = it.filter { c -> c.isDigit() }.take(7) }, label = "Perkiraan harga", prefix = "Rp ", keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
                 PangoraPrimaryButton(
                     text = "Simpan Bahan",
                     enabled = name.isNotBlank(),
                     onClick = {
-                        ingredients.add(IngredientItem("wi_${ingredients.size + 1}", name.trim(), qty.ifBlank { "secukupnya" }, price.toIntOrNull() ?: 2000, groups.first()))
+                        onDraftChange(draft.copy(ingredients = ingredients + DraftIngredient(name.trim(), qty.trim().ifBlank { "secukupnya" }, price.toIntOrNull() ?: 0)))
                         showAddIngredient = false
                     }
                 )
@@ -295,28 +306,6 @@ fun WriteRecipeIngredientsScreen(
         }
     }
 
-    // 12.4k Sheet · Tambah Kelompok
-    if (showAddGroup) {
-        var groupName by remember { mutableStateOf("") }
-        ModalBottomSheet(onDismissRequest = { showAddGroup = false }, containerColor = Neutral0, shape = PangoraRadius.ShapeXl) {
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = PangoraSpace.Lg).padding(bottom = PangoraSpace.Xl),
-                verticalArrangement = Arrangement.spacedBy(PangoraSpace.Md)
-            ) {
-                Text("Tambah kelompok bahan", style = MaterialTheme.typography.titleLarge, color = Neutral900)
-                Text("Pisahkan bahan per kelompok supaya resep lebih mudah diikuti.", style = MaterialTheme.typography.bodySmall, color = Neutral500)
-                PangoraTextField(groupName, { groupName = it }, label = "Nama kelompok", placeholder = "Contoh: Bahan sambal")
-                PangoraPrimaryButton(
-                    text = "Tambah Kelompok",
-                    enabled = groupName.isNotBlank(),
-                    onClick = {
-                        groups.add(groupName.trim())
-                        showAddGroup = false
-                    }
-                )
-            }
-        }
-    }
 }
 
 /**
@@ -327,17 +316,13 @@ fun WriteRecipeIngredientsScreen(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun WriteRecipeStepsScreen(
+    draft: RecipeDraft,
+    onDraftChange: (RecipeDraft) -> Unit,
     onBackClick: () -> Unit,
     onSaveDraftClick: () -> Unit,
     onNextClick: () -> Unit
 ) {
-    val steps = remember {
-        mutableStateListOf(
-            "Potong tempe dadu dan siangi bayam segar.",
-            "Goreng tempe sampai kecokelatan lalu tiriskan.",
-            "Tumis bawang, masukkan bayam, tempe, dan kecap manis."
-        )
-    }
+    val steps = draft.filledSteps
     var showAddStep by remember { mutableStateOf(false) }
 
     Column(
@@ -369,7 +354,10 @@ fun WriteRecipeStepsScreen(
         ) {
             PangoraStepIndicator(totalSteps = 4, currentStep = 2)
             Spacer(Modifier.height(PangoraSpace.Xs))
-            steps.forEachIndexed { idx, txt ->
+            if (steps.isEmpty()) {
+                Text("Belum ada langkah. Tulis langkah pertamanya.", style = MaterialTheme.typography.bodyMedium, color = Neutral500)
+            }
+            steps.forEachIndexed { idx, step ->
                 Surface(shape = PangoraRadius.ShapeLg, color = Neutral0, modifier = Modifier.fillMaxWidth()) {
                     Row(
                         modifier = Modifier.padding(PangoraSpace.Md),
@@ -382,11 +370,12 @@ fun WriteRecipeStepsScreen(
                         ) {
                             Text("${idx + 1}", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = Neutral0)
                         }
-                        Text(txt, style = MaterialTheme.typography.bodyMedium, color = Neutral900, modifier = Modifier.weight(1f))
-                        if (steps.size > 1) {
-                            IconButton(onClick = { steps.removeAt(idx) }) {
-                                PangoraIcon(PangoraIcons.Trash2, null, tint = SemanticError, size = 18.dp)
-                            }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(step.instruction, style = MaterialTheme.typography.bodyMedium, color = Neutral900)
+                            if (step.minutes > 0) Text("Timer ${step.minutes} menit", style = MaterialTheme.typography.labelSmall, color = Neutral500)
+                        }
+                        IconButton(onClick = { onDraftChange(draft.copy(steps = steps.filterIndexed { i, _ -> i != idx })) }) {
+                            PangoraIcon(PangoraIcons.Trash2, "Hapus langkah ${idx + 1}", tint = SemanticError, size = 18.dp)
                         }
                     }
                 }
@@ -398,26 +387,32 @@ fun WriteRecipeStepsScreen(
             )
         }
         Box(modifier = Modifier.padding(PangoraSpace.Lg)) {
-            PangoraPrimaryButton(text = "Pratinjau Resep", onClick = onNextClick)
+            PangoraPrimaryButton(
+                text = if (steps.isEmpty()) "Tambahkan langkah dulu" else "Pratinjau Resep",
+                enabled = steps.isNotEmpty(),
+                onClick = onNextClick
+            )
         }
     }
 
     // 12.5s Sheet · Tambah Langkah
     if (showAddStep) {
         var newStep by remember { mutableStateOf("") }
+        var minutes by remember { mutableStateOf("") }
         ModalBottomSheet(onDismissRequest = { showAddStep = false }, containerColor = Neutral0, shape = PangoraRadius.ShapeXl) {
             Column(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = PangoraSpace.Lg).padding(bottom = PangoraSpace.Xl),
+                modifier = Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(horizontal = PangoraSpace.Lg).padding(bottom = PangoraSpace.Lg),
                 verticalArrangement = Arrangement.spacedBy(PangoraSpace.Md)
             ) {
                 Text("Tambah langkah ${steps.size + 1}", style = MaterialTheme.typography.titleLarge, color = Neutral900)
-                Text("Tulis satu langkah singkat. Kamu bisa menambahkan foto setelah disimpan.", style = MaterialTheme.typography.bodySmall, color = Neutral500)
+                Text("Tulis satu langkah singkat. Isi menit kalau langkah ini perlu timer.", style = MaterialTheme.typography.bodySmall, color = Neutral500)
                 PangoraTextField(newStep, { newStep = it }, placeholder = "Contoh: Sajikan hangat bersama nasi putih", singleLine = false, minLines = 3)
+                PangoraTextField(minutes, { minutes = it.filter { c -> c.isDigit() }.take(3) }, label = "Durasi timer dalam menit (opsional)", keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
                 PangoraPrimaryButton(
                     text = "Simpan Langkah",
                     enabled = newStep.isNotBlank(),
                     onClick = {
-                        steps.add(newStep.trim())
+                        onDraftChange(draft.copy(steps = steps + DraftStep(newStep.trim(), minutes.toIntOrNull() ?: 0)))
                         showAddStep = false
                     }
                 )
@@ -429,9 +424,9 @@ fun WriteRecipeStepsScreen(
 /** Figma 12.6 Pratinjau & Terbitkan */
 @Composable
 fun PreviewPublishRecipeScreen(
-    draftTitle: String,
-    draftDuration: Int,
-    draftCostPerPortion: Int,
+    draft: RecipeDraft,
+    authorName: String,
+    isBusy: Boolean,
     onBackClick: () -> Unit,
     onSaveDraftClick: () -> Unit,
     onPublishClick: (isPublic: Boolean) -> Unit
@@ -456,13 +451,19 @@ fun PreviewPublishRecipeScreen(
             PangoraStepIndicator(totalSteps = 4, currentStep = 3)
             Text("Tampilan di beranda pengguna", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = Neutral500)
             PangoraMenuCard(
-                title = draftTitle,
-                priceFormatted = formatRupiah(draftCostPerPortion, approx = true),
-                metaText = "$draftDuration mnt · Mudah · Oleh Raka Pratama",
-                badgeText = "Hemat",
+                title = draft.title,
+                priceFormatted = formatRupiah(draft.costPerPortion, approx = true),
+                metaText = "${draft.durationMinutes} mnt · ${draft.difficulty} · Oleh $authorName",
+                badgeText = draft.category,
                 badgeTone = BadgeTone.Green,
-                imageRes = R.drawable.img_menu_tumis_bayam_tempe_telur,
+                imageRes = resolveDrawableKey(drawableKeyForTitle(draft.title)),
+                photoUrl = draft.photoUrl,
                 onClick = {}
+            )
+            Text(
+                "${draft.portions} porsi · ${draft.filledIngredients.size} bahan · ${draft.filledSteps.size} langkah",
+                style = MaterialTheme.typography.bodySmall,
+                color = Neutral500
             )
 
             Text("Visibilitas resep", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = Neutral900)
@@ -473,7 +474,7 @@ fun PreviewPublishRecipeScreen(
             modifier = Modifier.padding(PangoraSpace.Lg),
             verticalArrangement = Arrangement.spacedBy(PangoraSpace.Xs)
         ) {
-            PangoraPrimaryButton(text = if (isPublic) "Terbitkan Resep" else "Simpan Privat", onClick = { onPublishClick(isPublic) })
+            PangoraPrimaryButton(text = if (isBusy) "Mengirim…" else if (isPublic) "Terbitkan Resep" else "Simpan Privat", enabled = !isBusy, onClick = { onPublishClick(isPublic) })
             PangoraOutlinedButton(text = "Simpan Draf", onClick = onSaveDraftClick)
         }
     }
@@ -500,6 +501,7 @@ private fun VisibilityOption(title: String, subtitle: String, selected: Boolean,
 /** Figma 12.7 Resep Dikirim */
 @Composable
 fun RecipeSubmittedScreen(
+    isPublic: Boolean,
     onBackToDashboardClick: () -> Unit,
     onWriteAnotherClick: () -> Unit
 ) {
@@ -520,10 +522,11 @@ fun RecipeSubmittedScreen(
             PangoraIcon(PangoraIcons.CircleCheck, contentDescription = null, tint = Primary600, size = 56.dp)
         }
         Spacer(Modifier.height(PangoraSpace.Lg))
-        Text("Resepmu sedang ditinjau", style = MaterialTheme.typography.headlineMedium, color = Neutral900, textAlign = TextAlign.Center)
+        Text(if (isPublic) "Resepmu sedang ditinjau" else "Resep privat tersimpan", style = MaterialTheme.typography.headlineMedium, color = Neutral900, textAlign = TextAlign.Center)
         Spacer(Modifier.height(8.dp))
         Text(
-            "Tim Pangora memeriksa foto, bahan, dan harganya dulu. Biasanya selesai kurang dari 24 jam.",
+            if (isPublic) "Tim Pangora memeriksa foto, bahan, dan harganya dulu. Biasanya selesai kurang dari 24 jam."
+            else "Hanya kamu yang bisa melihatnya. Buka lagi kapan saja dari Dasbor Kreator.",
             style = MaterialTheme.typography.bodyMedium,
             color = Neutral500,
             textAlign = TextAlign.Center
