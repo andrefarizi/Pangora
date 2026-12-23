@@ -1,3 +1,4 @@
+import fs from 'fs';
 import { Router } from 'express';
 import { z } from 'zod';
 import { query } from '../db/pool';
@@ -20,14 +21,18 @@ router.post(
         ? hintsRaw.split(',').map((s) => s.trim()).filter(Boolean)
         : undefined;
 
-    const result = await detectIngredientsFromImage({
-      filePath: req.file?.path,
-      mimeType: req.file?.mimetype,
-      base64Image: typeof req.body?.base64Image === 'string' ? req.body.base64Image : undefined,
-      hints,
-    });
-
-    res.json(result);
+    try {
+      const result = await detectIngredientsFromImage({
+        filePath: req.file?.path,
+        mimeType: req.file?.mimetype,
+        base64Image: typeof req.body?.base64Image === 'string' ? req.body.base64Image : undefined,
+        hints,
+      });
+      res.json(result);
+    } finally {
+      // Foto scan hanya dipakai untuk deteksi, jadi tidak disimpan di server.
+      if (req.file) await fs.promises.unlink(req.file.path).catch(() => undefined);
+    }
   })
 );
 

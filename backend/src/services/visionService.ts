@@ -12,6 +12,11 @@ export interface DetectedIngredient {
   isManual: boolean;
 }
 
+/** gemini: foto berhasil dibaca (daftar bisa kosong); manual: dari kata kunci; unavailable: foto gagal dibaca. */
+type VisionSource = 'gemini' | 'manual' | 'unavailable';
+
+const MODEL_TIMEOUT_MS = 12_000;
+
 interface RawAiIngredient {
   name: string;
   amount?: string;
@@ -30,16 +35,16 @@ function tokenize(text: string): string[] {
  * Detects cooking ingredients from an uploaded image (or base64 string).
  * Uses Google Gemini Vision REST API (configured via GEMINI_MODEL, defaulting to
  * gemini-3.5-flash-lite with automatic retry to gemini-flash-latest on HTTP 404).
- * Falls back cleanly to local TKPI ingredients when GEMINI_API_KEY is unset or unreachable.
+ * Never invents ingredients: when detection fails the list is empty and source is 'unavailable'.
  */
 export async function detectIngredientsFromImage(params: {
   filePath?: string;
   mimeType?: string;
   base64Image?: string;
   hints?: string[];
-}): Promise<{ source: 'gemini' | 'fallback'; model: string; ingredients: DetectedIngredient[] }> {
+}): Promise<{ source: VisionSource; model: string; ingredients: DetectedIngredient[] }> {
   let rawNames: RawAiIngredient[] = [];
-  let source: 'gemini' | 'fallback' = 'fallback';
+  let source: VisionSource = 'unavailable';
   let usedModel = env.GEMINI_MODEL;
 
   if (env.GEMINI_API_KEY) {
@@ -54,7 +59,7 @@ export async function detectIngredientsFromImage(params: {
             {
               parts: [
                 {
-                  text: 'Identifikasi semua bahan masakan mentah Indonesia yang terlihat di foto ini. Kembalikan JSON array of objects dengan properti name (Bahasa Indonesia singkat, misal: "Telur ayam", "Tempe", "Bayam"), amount (estimasi takaran), dan confidence (0-100).',
+                  text: 'Identifikasi semua bahan masakan mentah Indonesia yang terlihat di foto ini. Kembalikan JSON array of objects dengan properti name (Bahasa Indonesia singkat, misal: "Telur ayam", "Tempe", "Bayam"), amount (estimasi takaran), dan confidence (0-100). Jika tidak ada bahan makanan di foto, kembalikan array kosong [].',
                 },
                 {
                   inlineData: {
@@ -75,7 +80,7 @@ export async function detectIngredientsFromImage(params: {
         for (const model of modelsToTry) {
           const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(env.GEMINI_API_KEY)}`;
           const controller = new AbortController();
-          const timer = setTimeout(() => controller.abort(), 20_000);
+          const timer = setTimeout(() => controller.abort(), MODEL_TIMEOUT_MS);
           try {
             const resp = await fetch(url, {
               method: 'POST',
@@ -83,8 +88,6 @@ export async function detectIngredientsFromImage(params: {
               body: JSON.stringify(body),
               signal: controller.signal,
             });
-            clearTimeout(timer);
-
             if (resp.status === 404) {
               console.warn(`[vision] Model ${model} returned 404, trying fallback model...`);
               continue;
@@ -93,7 +96,7 @@ export async function detectIngredientsFromImage(params: {
               const data: any = await resp.json();
               const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || '[]';
               const parsed = JSON.parse(text);
-              if (Array.isArray(parsed) && parsed.length > 0) {
+              if (Array.isArray(parsed)) {
                 rawNames = parsed.filter((x: any) => typeof x?.name === 'string');
                 source = 'gemini';
                 usedModel = model;
@@ -102,27 +105,22 @@ export async function detectIngredientsFromImage(params: {
             } else {
               console.warn(`[vision] Gemini ${model} HTTP ${resp.status}`);
             }
+          } catch (err) {
+            console.warn(`[vision] Gemini ${model} gagal:`, (err as Error).message);
           } finally {
             clearTimeout(timer);
           }
         }
       }
     } catch (err) {
-      console.warn('[vision] Gemini fallback triggered:', (err as Error).message);
+      console.warn('[vision] Deteksi gagal:', (err as Error).message);
     }
   }
 
-  // Fallback when GEMINI_API_KEY is unset or unreachable
-  if (rawNames.length === 0) {
-    if (params.hints && params.hints.length > 0) {
-      rawNames = params.hints.map((name) => ({ name, amount: '1 porsi', confidence: 94 }));
-    } else {
-      rawNames = [
-        { name: 'Telur ayam', amount: '2 butir', confidence: 98 },
-        { name: 'Tempe', amount: '1 papan kecil', confidence: 95 },
-        { name: 'Bayam', amount: '1 ikat', confidence: 92 },
-      ];
-    }
+  // Tanpa foto, bahan bisa dicocokkan dari nama yang dikirim pengguna.
+  if (source === 'unavailable' && params.hints && params.hints.length > 0) {
+    rawNames = params.hints.map((name) => ({ name, confidence: 100 }));
+    source = 'manual';
   }
 
   // Match against PostgreSQL TKPI ingredients table (exact, substring, then keyword token)
@@ -163,7 +161,7 @@ export async function detectIngredientsFromImage(params: {
       name: match?.name || raw.name.trim(),
       amount: raw.amount || match?.default_unit || 'secukupnya',
       estimatedPrice: match?.avg_price_idr ?? 3000,
-      category: match?.category || 'LAUK',
+      category: match?.category || 'LAINNYA',
       confidencePercent: Math.min(100, Math.max(50, Math.round(raw.confidence ?? 90))),
       isManual: false,
     });
