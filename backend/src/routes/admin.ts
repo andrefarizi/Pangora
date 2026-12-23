@@ -764,27 +764,22 @@ router.get('/notifications/broadcasts', asyncHandler(async (_req, res) => {
 router.post('/notifications/broadcast', asyncHandler(async (req, res) => {
   const body = z.object({
     targetRole: z.enum(['ALL', 'USER', 'CREATOR']).default('ALL'),
-    title: z.string().min(2).max(120),
-    body: z.string().min(4).max(500),
+    title: z.string().trim().min(2).max(120),
+    body: z.string().trim().min(4).max(500),
   }).parse(req.body);
 
-  const usersRes =
-    body.targetRole === 'ALL'
-      ? await query("SELECT id FROM users WHERE role IN ('USER','CREATOR')")
-      : await query('SELECT id FROM users WHERE role = $1', [body.targetRole]);
-
-  for (const u of usersRes.rows) {
-    await query(
-      `INSERT INTO notifications (user_id, group_label, type, title, body, is_unread)
-       VALUES ($1,'Hari ini','system',$2,$3,true)`,
-      [u.id, body.title, body.body]
-    );
-  }
+  const roles = body.targetRole === 'ALL' ? ['USER', 'CREATOR'] : [body.targetRole];
+  const sent = await query(
+    `INSERT INTO notifications (user_id, group_label, type, title, body, is_unread)
+     SELECT id, 'Hari ini', 'system', $2, $3, true FROM users
+     WHERE role = ANY($1) AND account_status <> 'BLOCKED'`,
+    [roles, body.title, body.body]
+  );
 
   const bc = await query(
     `INSERT INTO broadcast_notifications (sent_by, target_role, title, body, recipient_count)
      VALUES ($1,$2,$3,$4,$5) RETURNING *`,
-    [req.user!.sub, body.targetRole, body.title, body.body, usersRes.rowCount || 0]
+    [req.user!.sub, body.targetRole, body.title, body.body, sent.rowCount || 0]
   );
   await logAdminAudit({
     adminId: req.user!.sub,
@@ -792,9 +787,9 @@ router.post('/notifications/broadcast', asyncHandler(async (req, res) => {
     action: 'SEND_BROADCAST',
     entityType: 'BROADCAST',
     entityId: bc.rows[0].id,
-    details: { title: body.title, targetRole: body.targetRole, recipients: usersRes.rowCount },
+    details: { title: body.title, targetRole: body.targetRole, recipients: sent.rowCount },
   });
-  res.status(201).json({ broadcast: bc.rows[0], recipients: usersRes.rowCount });
+  res.status(201).json({ broadcast: bc.rows[0], recipients: sent.rowCount });
 }));
 
 router.get('/tickets', asyncHandler(async (_req, res) => {
