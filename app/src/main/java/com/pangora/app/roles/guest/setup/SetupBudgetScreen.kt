@@ -192,7 +192,7 @@ fun SetupBudgetScreen(
                 }
             }
             Spacer(Modifier.height(PangoraSpace.Md))
-            PangoraInfoBanner(
+            if (effectiveDaily >= 5_000) PangoraInfoBanner(
                 text = "Dengan ${formatRupiah(effectiveDaily)} kamu bisa makan 3 kali sehari, rata-rata ${formatRupiah(avgPerMeal)} per makan.",
                 tone = BannerTone.Info,
                 icon = PangoraIcons.Leaf
