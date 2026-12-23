@@ -266,11 +266,7 @@ fun PangoraApp() {
                     onBackClick = { navController.popBackStack() },
                     isBusy = state.isBusy,
                     onResendClick = { onSent -> state.performResendOtp(onSent) },
-                    onVerifyCode = { code ->
-                        state.performVerifyOtp(code) {
-                            openAfterLogin(if (state.isSetupPending) LoginDestination.SETUP else LoginDestination.HOME)
-                        }
-                    }
+                    onVerifyCode = { code -> state.performVerifyOtp(code, openAfterLogin) }
                 )
             }
             composable(PangoraRoutes.LOGIN) {

@@ -519,7 +519,6 @@ class PangoraAppState(
             db.clearUserData()
             container.sessionPrefs.setUserEmail(user.email)
             container.sessionPrefs.setOnboardingSeen(true)
-            isSetupPending = !user.onboardingCompleted
             profile = UserProfile(name = user.fullName, email = user.email)
             hydrateFromBackend()
         }
@@ -527,13 +526,14 @@ class PangoraAppState(
 
     fun performRegister(name: String, email: String, password: String, onSuccess: () -> Unit) {
         submit({ api.register(RegisterRequestDto(name, email, password)) }) { res ->
+        isSetupPending = !user.onboardingCompleted
             profile = UserProfile(name = name, email = email)
             showToast(res.devOtp?.let { "Kode OTP (dev): $it" } ?: res.message)
             onSuccess()
         }
     }
 
-    fun performVerifyOtp(code: String, onSuccess: () -> Unit) {
+    fun performVerifyOtp(code: String, onSuccess: (LoginDestination) -> Unit) {
         submit({ api.verifyOtp(VerifyOtpRequestDto(profile.email, code)) }) { res ->
             val access = res.accessToken
             val refresh = res.refreshToken
@@ -570,7 +570,7 @@ class PangoraAppState(
     fun resetPassword(email: String, code: String, newPassword: String, onSuccess: () -> Unit) {
         submit({ api.resetPassword(ResetPasswordRequestDto(email, code, newPassword)) }) {
             showToast("Kata sandi baru tersimpan. Silakan masuk.")
-            onSuccess()
+            onSuccess(if (user.onboardingCompleted) LoginDestination.HOME else LoginDestination.SETUP)
         }
     }
 
