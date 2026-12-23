@@ -164,7 +164,7 @@ function ConfirmDialog({ options, onClose, notify }: { options: ConfirmOptions; 
         <p className="text-sm text-[#4B5851]">{options.message}</p>
         {options.inputLabel && (
           <Field label={options.inputLabel}>
-            <textarea value={input} onChange={(e) => setInput(e.target.value)} rows={3} maxLength={400} className={inputClass} />
+            <textarea value={input} onChange={(e) => { setInput(e.target.value); setError(''); }} rows={3} maxLength={400} className={inputClass} />
           </Field>
         )}
         {error && <p role="alert" className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-xl px-3 py-2">{error}</p>}
