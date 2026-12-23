@@ -1,5 +1,9 @@
 package com.pangora.app.roles.user.scan
 
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -162,12 +166,16 @@ fun ReviewIngredientsScreen(
 
         ModalBottomSheet(
             onDismissRequest = { showAddSheet = false },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             containerColor = Neutral0,
             shape = PangoraRadius.ShapeXl
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .imePadding()
+                    .navigationBarsPadding()
+                    .verticalScroll(rememberScrollState())
                     .padding(horizontal = PangoraSpace.Lg)
                     .padding(bottom = PangoraSpace.Xl),
                 verticalArrangement = Arrangement.spacedBy(PangoraSpace.Md)

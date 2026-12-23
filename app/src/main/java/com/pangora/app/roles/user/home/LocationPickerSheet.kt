@@ -1,5 +1,10 @@
 package com.pangora.app.roles.user.home
 
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.rememberModalBottomSheetState
 import com.pangora.app.core.util.rememberLocationPermissionRequest
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -52,12 +57,16 @@ fun LocationPickerSheet(
     val requestGps = rememberLocationPermissionRequest(onUseCurrentGps)
     ModalBottomSheet(
         onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = Neutral0,
         shape = PangoraRadius.ShapeXl
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .imePadding()
+                .navigationBarsPadding()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = PangoraSpace.Lg)
                 .padding(bottom = PangoraSpace.Xl),
             verticalArrangement = Arrangement.spacedBy(PangoraSpace.Sm)

@@ -1,5 +1,8 @@
 package com.pangora.app.roles.user.community
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.rememberModalBottomSheetState
 import com.pangora.app.core.designsystem.theme.Neutral200
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -218,9 +221,9 @@ fun CommentsScreen(
     // 9.2s Sheet · Balas Komentar
     replyTarget?.let { target ->
         var replyText by remember { mutableStateOf("") }
-        ModalBottomSheet(onDismissRequest = { replyTarget = null }, containerColor = Neutral0, shape = PangoraRadius.ShapeXl) {
+        ModalBottomSheet(onDismissRequest = { replyTarget = null }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = Neutral0, shape = PangoraRadius.ShapeXl) {
             Column(
-                modifier = Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(horizontal = PangoraSpace.Lg).padding(bottom = PangoraSpace.Lg),
+                modifier = Modifier.fillMaxWidth().imePadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = PangoraSpace.Lg).padding(bottom = PangoraSpace.Lg),
                 verticalArrangement = Arrangement.spacedBy(PangoraSpace.Md)
             ) {
                 Text("Balas komentar", style = MaterialTheme.typography.titleLarge, color = Neutral900)
@@ -239,9 +242,9 @@ fun CommentsScreen(
     reportTarget?.let { target ->
         var selectedReason by remember { mutableStateOf("Spam atau promosi") }
         val reasons = listOf("Spam atau promosi", "Kata kasar atau menghina", "Informasi menyesatkan", "Lainnya")
-        ModalBottomSheet(onDismissRequest = { reportTarget = null }, containerColor = Neutral0, shape = PangoraRadius.ShapeXl) {
+        ModalBottomSheet(onDismissRequest = { reportTarget = null }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = Neutral0, shape = PangoraRadius.ShapeXl) {
             Column(
-                modifier = Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(horizontal = PangoraSpace.Lg).padding(bottom = PangoraSpace.Lg),
+                modifier = Modifier.fillMaxWidth().imePadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = PangoraSpace.Lg).padding(bottom = PangoraSpace.Lg),
                 verticalArrangement = Arrangement.spacedBy(PangoraSpace.Md)
             ) {
                 Text("Laporkan komentar", style = MaterialTheme.typography.titleLarge, color = Neutral900)

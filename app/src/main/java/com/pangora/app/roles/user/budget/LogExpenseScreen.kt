@@ -92,9 +92,9 @@ fun LogExpenseSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
                 .imePadding()
                 .navigationBarsPadding()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = PangoraSpace.Lg)
                 .padding(bottom = PangoraSpace.Lg),
             verticalArrangement = Arrangement.spacedBy(PangoraSpace.Md)

@@ -556,7 +556,7 @@ fun HelpCenterScreen(
             shape = PangoraRadius.ShapeXl
         ) {
             Column(
-                modifier = Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(horizontal = PangoraSpace.Lg).padding(bottom = PangoraSpace.Lg),
+                modifier = Modifier.fillMaxWidth().imePadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = PangoraSpace.Lg).padding(bottom = PangoraSpace.Lg),
                 verticalArrangement = Arrangement.spacedBy(PangoraSpace.Md)
             ) {
                 Text("Hubungi Tim Pangora", style = MaterialTheme.typography.titleLarge, color = Neutral900)

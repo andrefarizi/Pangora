@@ -1,5 +1,6 @@
 package com.pangora.app.roles.creator.recipe_editor
 
+import androidx.compose.material3.rememberModalBottomSheetState
 import com.pangora.app.data.mapper.resolveDrawableKey
 import com.pangora.app.data.mapper.drawableKeyForTitle
 import com.pangora.app.core.model.DraftStep
@@ -284,9 +285,9 @@ fun WriteRecipeIngredientsScreen(
         var name by remember { mutableStateOf("") }
         var qty by remember { mutableStateOf("") }
         var price by remember { mutableStateOf("") }
-        ModalBottomSheet(onDismissRequest = { showAddIngredient = false }, containerColor = Neutral0, shape = PangoraRadius.ShapeXl) {
+        ModalBottomSheet(onDismissRequest = { showAddIngredient = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = Neutral0, shape = PangoraRadius.ShapeXl) {
             Column(
-                modifier = Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(horizontal = PangoraSpace.Lg).padding(bottom = PangoraSpace.Lg),
+                modifier = Modifier.fillMaxWidth().imePadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = PangoraSpace.Lg).padding(bottom = PangoraSpace.Lg),
                 verticalArrangement = Arrangement.spacedBy(PangoraSpace.Md)
             ) {
                 Text("Tambah bahan", style = MaterialTheme.typography.titleLarge, color = Neutral900)
@@ -399,9 +400,9 @@ fun WriteRecipeStepsScreen(
     if (showAddStep) {
         var newStep by remember { mutableStateOf("") }
         var minutes by remember { mutableStateOf("") }
-        ModalBottomSheet(onDismissRequest = { showAddStep = false }, containerColor = Neutral0, shape = PangoraRadius.ShapeXl) {
+        ModalBottomSheet(onDismissRequest = { showAddStep = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = Neutral0, shape = PangoraRadius.ShapeXl) {
             Column(
-                modifier = Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(horizontal = PangoraSpace.Lg).padding(bottom = PangoraSpace.Lg),
+                modifier = Modifier.fillMaxWidth().imePadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = PangoraSpace.Lg).padding(bottom = PangoraSpace.Lg),
                 verticalArrangement = Arrangement.spacedBy(PangoraSpace.Md)
             ) {
                 Text("Tambah langkah ${steps.size + 1}", style = MaterialTheme.typography.titleLarge, color = Neutral900)

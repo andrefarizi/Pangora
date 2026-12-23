@@ -1,5 +1,8 @@
 package com.pangora.app.roles.user.community
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -166,9 +169,9 @@ fun CreatorProfileScreen(
     // 9.4s Sheet · Kirim Pesan
     if (showMessageSheet) {
         var msg by remember { mutableStateOf("") }
-        ModalBottomSheet(onDismissRequest = { showMessageSheet = false }, containerColor = Neutral0, shape = PangoraRadius.ShapeXl) {
+        ModalBottomSheet(onDismissRequest = { showMessageSheet = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = Neutral0, shape = PangoraRadius.ShapeXl) {
             Column(
-                modifier = Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(horizontal = PangoraSpace.Lg).padding(bottom = PangoraSpace.Lg),
+                modifier = Modifier.fillMaxWidth().imePadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = PangoraSpace.Lg).padding(bottom = PangoraSpace.Lg),
                 verticalArrangement = Arrangement.spacedBy(PangoraSpace.Md)
             ) {
                 Text("Kirim pesan ke kreator", style = MaterialTheme.typography.titleLarge, color = Neutral900)
