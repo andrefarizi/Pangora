@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Pengganti foto untuk masakan yang belum punya foto. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="240dp"
+    android:height="240dp"
+    android:viewportWidth="240"
+    android:viewportHeight="240">
+    <path android:fillColor="#FFD9F2E8" android:pathData="M0,0h240v240h-240z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M120,66a56,56 0 1,0 0.01,0z" />
+    <path android:strokeColor="#FF0E8A62" android:strokeWidth="5" android:pathData="M120,66a56,56 0 1,0 0.01,0z" />
+    <path android:strokeColor="#FF9FD5C1" android:strokeWidth="4" android:pathData="M120,86a36,36 0 1,0 0.01,0z" />
+    <path android:strokeColor="#FF0E8A62" android:strokeWidth="6" android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M34,76v24a10,10 0 0,0 20,0v-24M44,76v94M206,170v-94c-12,8 -16,26 -14,48h14" />
+</vector>

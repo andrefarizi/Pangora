@@ -283,8 +283,8 @@ fun RecipesHubScreen(
                             PangoraMenuTile(
                                 title = recipe.title,
                                 priceFormatted = formatRupiah(recipe.costPerPortion),
-                                metaText = "${recipe.durationMinutes} mnt · ${recipe.rating}",
-                                imageRes = recipe.imageRes,
+                                metaText = "${recipe.durationMinutes} mnt · " + if (recipe.reviewCount > 0) recipe.rating.toString() else "Baru",
+                                imageRes = recipe.imageRes, photoUrl = recipe.photoUrl,
                                 onClick = { onRecipeClick(recipe.id) }
                             )
                         }

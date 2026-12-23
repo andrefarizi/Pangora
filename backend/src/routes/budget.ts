@@ -41,7 +41,7 @@ function formatExpense(e: any) {
     carbsG: Number(e.carbs_g ?? 0),
     fatG: Number(e.fat_g ?? 0),
     note: e.note || '',
-    drawableKey: e.drawable_key || 'img_menu_nasi_ayam_bakar_kangkung',
+    drawableKey: e.drawable_key || 'img_menu_tanpa_foto',
   };
 }
 
@@ -222,11 +222,7 @@ router.post(
     }
     const known = body.calories === undefined ? await lookupNutrition(body.title) : null;
 
-    const drw =
-      body.drawableKey ||
-      (body.mode === 'MASAK_SENDIRI'
-        ? 'img_menu_tumis_bayam_tempe_telur'
-        : 'img_menu_nasi_ayam_bakar_kangkung');
+    const drw = body.drawableKey || 'img_menu_tanpa_foto';
 
     const inserted = await query(
       `INSERT INTO expense_logs (user_id, spent_date, meal_slot, source_type, item_title, amount_idr, calories, protein_g, carbs_g, fat_g, note, drawable_key, id)

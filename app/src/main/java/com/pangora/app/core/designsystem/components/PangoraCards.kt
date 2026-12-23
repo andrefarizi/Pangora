@@ -232,7 +232,8 @@ fun PangoraMenuTile(
     metaText: String,
     @DrawableRes imageRes: Int,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    photoUrl: String? = null
 ) {
     Surface(
         modifier = modifier
@@ -244,8 +245,9 @@ fun PangoraMenuTile(
         color = Neutral0
     ) {
         Column(modifier = Modifier.padding(8.dp)) {
-            Image(
-                painter = painterResource(id = imageRes),
+            PangoraPhoto(
+                photoUrl = photoUrl,
+                imageRes = imageRes,
                 contentDescription = title,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -471,7 +473,7 @@ fun PangoraRecipeFeedCard(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                     PangoraIcon(PangoraIcons.Star, null, Modifier.size(13.dp), Accent500)
-                    Text("$rating ($reviewCount)", style = MaterialTheme.typography.labelSmall, color = Neutral500)
+                    Text(if (reviewCount > 0) "$rating ($reviewCount)" else "Baru", style = MaterialTheme.typography.labelSmall, color = Neutral500)
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                     PangoraIcon(PangoraIcons.Camera, null, Modifier.size(13.dp), Neutral500)
