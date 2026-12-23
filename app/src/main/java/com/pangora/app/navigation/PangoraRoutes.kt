@@ -1,5 +1,7 @@
 package com.pangora.app.navigation
 
+import android.net.Uri
+
 object PangoraRoutes {
     // Role: Guest (01-03)
     const val SPLASH = "guest/splash"
@@ -28,7 +30,7 @@ object PangoraRoutes {
     // Role: User — Section 05
     const val SEARCH = "user/search"
     const val SEARCH_RESULTS = "user/search_results/{query}"
-    fun searchResults(query: String) = "user/search_results/${query.ifBlank { "Semua" }}"
+    fun searchResults(query: String) = "user/search_results/${Uri.encode(query.trim().ifBlank { "Semua" })}"
     const val MENU_DETAIL = "user/menu/{menuId}"
     fun menuDetail(menuId: String) = "user/menu/$menuId"
     const val NUTRITION_INFO = "user/nutrition/{menuId}"
@@ -53,7 +55,7 @@ object PangoraRoutes {
     const val EXPENSE_DETAIL = "user/expense/{expenseId}"
     fun expenseDetail(expenseId: String) = "user/expense/$expenseId"
     const val EXPENSE_LOGGED = "user/expense_logged/{slot}/{amount}"
-    fun expenseLogged(slot: String, amount: Int) = "user/expense_logged/$slot/$amount"
+    fun expenseLogged(slot: String, amount: Int) = "user/expense_logged/${Uri.encode(slot)}/$amount"
 
     // Role: User — Section 08
     const val SCAN_GUIDE = "user/scan_guide"
