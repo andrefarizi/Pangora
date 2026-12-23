@@ -1,58 +1,65 @@
 'use client';
 
-import { useEffect, useState } from 'react';
 import AdminShell from '@/components/AdminShell';
-import { apiFetch } from '@/lib/api';
+import { dangerButton, DataState, Pill, plainButton, useFeedback } from '@/components/ui';
+import { apiFetch, formatTime } from '@/lib/api';
+import { label } from '@/lib/labels';
+import { useAdminData } from '@/lib/useAdminData';
 
 export default function AdminReportsPage() {
-  const [reports, setReports] = useState<any[]>([]);
+  const { data, error, loading, reload } = useAdminData('/admin/reports');
+  const { confirm } = useFeedback();
+  const reports: any[] = data?.reports || [];
 
-  const load = () => apiFetch('/admin/reports').then((r) => setReports(r.reports || []));
-  useEffect(() => { load(); }, []);
-
-  const resolve = async (id: string, status: 'RESOLVED' | 'DISMISSED', hideComment: boolean) => {
-    await apiFetch(`/admin/reports/${id}`, {
-      method: 'PATCH',
-      body: JSON.stringify({ status, hideComment, resolutionNote: status === 'RESOLVED' ? 'Ditindak moderator' : 'Tidak melanggar panduan' }),
+  const handle = (rep: any, hide: boolean) => {
+    const target = label(rep.target_type).toLowerCase();
+    confirm({
+      title: hide ? `Sembunyikan ${target}?` : 'Abaikan laporan?',
+      message: hide ? `Isi ini tidak akan terlihat lagi oleh pengguna: "${rep.target_preview}"` : `Laporan ditutup dan ${target} tetap tampil.`,
+      confirmText: hide ? 'Sembunyikan' : 'Abaikan laporan',
+      danger: hide,
+      action: async () => {
+        const res = await apiFetch(`/admin/reports/${rep.id}`, {
+          method: 'PATCH',
+          body: JSON.stringify({
+            status: hide ? 'RESOLVED' : 'DISMISSED',
+            hideContent: hide,
+            resolutionNote: hide ? 'Ditindak moderator' : 'Tidak melanggar panduan',
+          }),
+        });
+        await reload();
+        if (!hide) return 'Laporan diabaikan.';
+        return res.contentHidden ? `${label(rep.target_type)} disembunyikan.` : `Laporan selesai. ${label(rep.target_type)} itu memang sudah tidak tampil.`;
+      },
     });
-    load();
   };
 
   return (
-    <AdminShell title="Laporan Komunitas (A4)" subtitle="Tindak lanjuti laporan komentar, recook, dan ulasan dari pengguna.">
-      <div className="space-y-3">
-        {reports.map((rep) => (
-          <div key={rep.id} className="bg-white rounded-2xl p-5 border border-[#E7EBE8] flex flex-wrap items-center justify-between gap-4">
-            <div className="space-y-1 max-w-xl">
-              <div className="flex items-center gap-2">
-                <span className="px-2 py-0.5 text-[10px] font-bold rounded-full bg-rose-100 text-rose-700">{rep.target_type}</span>
-                <span className={`px-2 py-0.5 text-[10px] font-bold rounded-full ${rep.status === 'PENDING' ? 'bg-amber-100 text-amber-800' : 'bg-[#D6F2E9] text-[#0A835D]'}`}>
-                  {rep.status}
-                </span>
-                <span className="text-xs text-[#64746B]">Pelapor: {rep.reporter_name || 'Pengguna'}</span>
+    <AdminShell title="Laporan Komunitas" subtitle="Komentar, recook, dan ulasan yang dilaporkan pengguna.">
+      <DataState loading={loading} error={error} empty={reports.length === 0} emptyText="Belum ada laporan." onRetry={reload}>
+        <div className="space-y-3">
+          {reports.map((rep) => (
+            <div key={rep.id} className="bg-white rounded-2xl p-5 border border-[#E7EBE8] flex flex-wrap items-center justify-between gap-4">
+              <div className="space-y-1.5 max-w-xl min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Pill text={label(rep.target_type)} tone="gray" />
+                  <Pill code={rep.status} />
+                  <span className="text-xs text-[#64746B]">{rep.reporter_name || 'Pengguna'} · {formatTime(rep.created_at)}</span>
+                </div>
+                <div className="text-sm font-semibold">{rep.reason}</div>
+                {rep.target_preview && <div className="text-xs text-[#64746B] bg-[#F8F9F8] px-3 py-2 rounded-lg break-words">“{rep.target_preview}”</div>}
+                {rep.resolution_note && <div className="text-xs text-[#64746B]">Keputusan: {rep.resolution_note}</div>}
               </div>
-              <div className="text-sm font-semibold">{rep.reason}</div>
-              <div className="text-xs text-[#64746B] bg-[#F8F9F8] px-3 py-2 rounded-lg">“{rep.target_preview}”</div>
+              {rep.status === 'PENDING' && (
+                <div className="flex gap-2">
+                  <button onClick={() => handle(rep, true)} className={dangerButton}>Sembunyikan</button>
+                  <button onClick={() => handle(rep, false)} className={plainButton}>Abaikan</button>
+                </div>
+              )}
             </div>
-            {rep.status === 'PENDING' && (
-              <div className="flex gap-2">
-                <button
-                  onClick={() => resolve(rep.id, 'RESOLVED', rep.target_type === 'COMMENT')}
-                  className="px-3.5 py-2 rounded-xl bg-red-600 text-white text-xs font-semibold"
-                >
-                  Sembunyikan & Selesaikan
-                </button>
-                <button
-                  onClick={() => resolve(rep.id, 'DISMISSED', false)}
-                  className="px-3.5 py-2 rounded-xl border border-[#DCE3DE] text-xs font-semibold"
-                >
-                  Abaikan
-                </button>
-              </div>
-            )}
-          </div>
-        ))}
-      </div>
+          ))}
+        </div>
+      </DataState>
     </AdminShell>
   );
 }
