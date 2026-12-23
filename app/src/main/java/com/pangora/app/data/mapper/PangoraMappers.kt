@@ -42,7 +42,7 @@ fun resolveDrawableKey(key: String?): Int = when (key) {
     "img_cari_protein" -> R.drawable.img_cari_protein
     "img_warung_bu_sri" -> R.drawable.img_warung_bu_sri
     "img_warung_kantin_teknik" -> R.drawable.img_warung_kantin_teknik
-    else -> R.drawable.img_menu_nasi_ayam_bakar_kangkung
+    else -> R.drawable.img_menu_tanpa_foto
 }
 
 /** Pilih foto dari nama menu; nama yang tidak dikenali memakai ilustrasi waktu makannya. */
@@ -196,7 +196,7 @@ fun RecipeDto.toDomain(): RecipeItem = RecipeItem(
         "REJECTED" -> "Revisi"
         else -> "Draf"
     },
-    viewsLabel = if (viewsCount >= 1000) "${"%.1f".format(viewsCount / 1000.0)}rb" else viewsCount.toString(),
+    viewsLabel = if (viewsCount >= 1000) "${"%.1f".format(viewsCount / 1000.0).replace('.', ',')}rb" else viewsCount.toString(),
     savesCount = savesCount,
     imageRes = resolveDrawableKey(drawableKey),
     ingredients = ingredients.map { IngredientItem(it.id, it.name, it.amount, it.estimatedPrice, it.group) },

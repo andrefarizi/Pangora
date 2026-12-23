@@ -167,7 +167,7 @@ fun CreatorDashboardScreen(
                             }
                             Spacer(Modifier.height(PangoraSpace.Md))
                             PangoraWeeklyBarChart(
-                                labels = topViewed.map { it.title.split(" ").take(2).joinToString(" ").take(10) },
+                                labels = topViewed.map { it.title.split(" ").take(2).joinToString(" ").take(12) },
                                 values = topViewed.map { it.viewsCount.toFloat() },
                                 highlightedIndex = 0,
                                 topLabels = topViewed.map { formatCount(it.viewsCount) }

@@ -139,7 +139,7 @@ router.get(
         description: a.body,
         timeAgo: timeAgo(a.created_at),
         isUnread: Boolean(a.is_unread),
-        isRecook: a.type === 'recipe',
+        isRecook: a.type === 'recipe' && String(a.title).startsWith('Recook'),
       })),
     });
   })
@@ -271,8 +271,8 @@ router.post(
       `INSERT INTO recipes (
          slug, author_id, title, short_story, cover_photo_url, category, difficulty,
          servings, cook_time_minutes, cook_tool, estimated_cost_per_serving,
-         savings_vs_buy, is_public, drawable_key, status
-       ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,'DRAFT')
+         savings_vs_buy, is_public, drawable_key, rating_avg, status
+       ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,0,'DRAFT')
        RETURNING *`,
       [
         slugify(body.title),
@@ -288,7 +288,7 @@ router.post(
         costPerServing || body.estimatedCostPerServing,
         Math.max(0, 15000 - (costPerServing || body.estimatedCostPerServing)),
         body.isPublic,
-        body.drawableKey || 'img_onboarding_kangkung',
+        body.drawableKey || 'img_menu_tanpa_foto',
       ]
     );
     const recipeId = inserted.rows[0].id;
@@ -394,7 +394,7 @@ router.post(
     await query(
       `INSERT INTO notifications (user_id, group_label, type, title, body, is_unread, ref_id)
        VALUES ($1,'Hari ini','recipe','Resepmu sedang ditinjau',$2,true,$3)`,
-      [req.user!.sub, `"${updated.rows[0].title}" masuk antrean tinjauan moderator (SLA < 24 jam).`, updated.rows[0].id]
+      [req.user!.sub, `"${updated.rows[0].title}" sedang diperiksa tim Pangora. Biasanya selesai kurang dari 24 jam.`, updated.rows[0].id]
     );
 
     res.json({ message: 'Resep berhasil dikirim untuk ditinjau moderator.', status: 'IN_REVIEW', recipeId: updated.rows[0].id });
