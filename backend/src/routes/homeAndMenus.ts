@@ -3,6 +3,8 @@ import { z } from 'zod';
 import { query } from '../db/pool';
 import { asyncHandler, HttpError } from '../middleware/errorHandler';
 import { optionalAuth, requireAuth } from '../middleware/auth';
+import { openInfo } from '../utils/openHours';
+import { timeAgo } from '../utils/dates';
 
 const router = Router();
 
@@ -45,7 +47,7 @@ router.get(
     let spentToday = 0;
     let mealsLoggedCount = 0;
     let unreadNotificationCount = 0;
-    let activeLocation = { label: 'Kos Raka, Jl. Melati', addressDetail: 'Jl. Melati No. 14 · Sekitar USU', latitude: lat, longitude: lng };
+    let activeLocation = { label: 'Lokasi belum diatur', addressDetail: 'Atur alamatmu untuk melihat warung terdekat', latitude: lat, longitude: lng };
 
     if (req.user) {
       const uid = req.user.sub;
@@ -82,7 +84,7 @@ router.get(
        FROM warung_menus m
        JOIN warungs w ON w.id = m.warung_id
        ORDER BY m.is_hemat DESC, distance_meters ASC
-       LIMIT 15`,
+       LIMIT 50`,
       [lat, lng]
     );
 
@@ -120,8 +122,8 @@ router.get(
         priceRange: w.price_range,
         lowestPrice: Number(w.lowest_price_idr),
         categories: w.categories,
-        openStatus: w.is_open ? `Buka sampai ${w.close_time}` : `Buka besok ${w.open_time}`,
-        isOpen: Boolean(w.is_open),
+        ...openInfo(w),
+        hours: w.hours_json || [],
         drawableKey: w.drawable_key,
         latitude: Number(w.latitude),
         longitude: Number(w.longitude),
@@ -210,7 +212,7 @@ router.get(
     const menu = formatMenu(mRes.rows[0]);
 
     const otherWarungs = await query(
-      `SELECT w.id, w.name, w.rating_avg, w.review_count, w.address, w.price_range, w.lowest_price_idr, w.categories, w.is_open, w.open_time, w.close_time, w.drawable_key,
+      `SELECT w.id, w.name, w.rating_avg, w.review_count, w.address, w.price_range, w.lowest_price_idr, w.categories, w.is_open, w.open_time, w.close_time, w.hours_json, w.drawable_key,
               pangora_distance_meters($1, $2, w.latitude, w.longitude) AS distance_meters
        FROM warungs w ORDER BY distance_meters ASC LIMIT 4`,
       [lat, lng]
@@ -218,7 +220,7 @@ router.get(
 
     res.json({
       menu,
-      warungs: otherWarungs.rows,
+      warungs: otherWarungs.rows.map((w: any) => ({ ...w, ...openInfo(w) })),
     });
   })
 );
@@ -240,7 +242,7 @@ router.get(
         userName: r.user_name,
         initials: String(r.user_name).slice(0, 2).toUpperCase(),
         rating: Number(r.rating),
-        dateLabel: 'Baru-baru ini',
+        dateLabel: timeAgo(r.created_at),
         comment: r.comment,
         tags: r.tags || [],
         photoUrl: r.photo_url || null,
@@ -256,7 +258,7 @@ router.post(
     const body = z
       .object({
         rating: z.number().int().min(1).max(5),
-        comment: z.string().min(3).max(600),
+        comment: z.string().trim().min(3).max(600),
         tags: z.array(z.string()).default([]),
         photoUrl: z.string().optional(),
       })

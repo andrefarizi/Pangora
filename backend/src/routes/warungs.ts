@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { query } from '../db/pool';
 import { asyncHandler, HttpError } from '../middleware/errorHandler';
 import { optionalAuth, requireAuth } from '../middleware/auth';
+import { openInfo } from '../utils/openHours';
 import { calculateRoute } from '../services/routingService';
 
 const router = Router();
@@ -20,7 +21,6 @@ router.get(
 
     const params: unknown[] = [lat, lng, radiusMeters];
     const extra: string[] = [];
-    if (openOnly) extra.push('w.is_open = TRUE');
     if (maxPrice && Number.isFinite(maxPrice)) {
       params.push(maxPrice);
       extra.push(`w.lowest_price_idr <= $${params.length}`);
@@ -48,7 +48,7 @@ router.get(
 
     res.json({
       origin: { lat, lng },
-      warungs: wRes.rows.map((w: any) => ({
+      warungs: wRes.rows.filter((w: any) => !openOnly || openInfo(w).isOpen).map((w: any) => ({
         id: w.id,
         name: w.name,
         rating: Number(w.rating_avg),
@@ -62,8 +62,7 @@ router.get(
         priceRange: w.price_range,
         lowestPrice: Number(w.lowest_price_idr),
         categories: w.categories,
-        openStatus: w.is_open ? `Buka sampai ${w.close_time}` : `Buka besok ${w.open_time}`,
-        isOpen: Boolean(w.is_open),
+        ...openInfo(w),
         acceptsQris: Boolean(w.accepts_qris),
         isHalal: Boolean(w.is_halal),
         verificationStatus: w.verification_status,
@@ -116,8 +115,7 @@ router.get(
         priceRange: w.price_range,
         lowestPrice: Number(w.lowest_price_idr),
         categories: w.categories,
-        openStatus: w.is_open ? `Buka sampai ${w.close_time}` : `Buka besok ${w.open_time}`,
-        isOpen: Boolean(w.is_open),
+        ...openInfo(w),
         acceptsQris: Boolean(w.accepts_qris),
         isHalal: Boolean(w.is_halal),
         verificationStatus: w.verification_status,
