@@ -166,6 +166,8 @@ class PangoraAppState(
     // --- UI ---
     var tourStep by mutableStateOf<Int?>(null)
     var toastMessage by mutableStateOf<String?>(null)
+    var toastIsError by mutableStateOf(false)
+        private set
     var showLocationSheet by mutableStateOf(false)
     var showFilterSheet by mutableStateOf(false)
     var searchFilter by mutableStateOf(SearchFilter())
@@ -189,8 +191,9 @@ class PangoraAppState(
         get() = sessionFlags.getBoolean("setup_pending", false)
         private set(value) = sessionFlags.edit().putBoolean("setup_pending", value).apply()
 
-    fun showToast(message: String) {
+    fun showToast(message: String, isError: Boolean = false) {
         toastMessage = message
+        toastIsError = isError
     }
 
     private fun launchUser(block: suspend CoroutineScope.() -> Unit) = scope.launch(sessionJob, block = block)
@@ -198,7 +201,7 @@ class PangoraAppState(
     /** Menampilkan alasan kegagalan; mengembalikan pengguna ke layar masuk kalau sesinya berakhir. */
     private fun report(error: ApiResult.Error) {
         if (error.code == 401 && isSignedIn && !hasValidSession()) sessionExpired = true
-        showToast(error.message)
+        showToast(error.message, isError = true)
     }
 
     /** Menjalankan aksi yang harus diterima server dulu sebelum dianggap berhasil. */
@@ -295,7 +298,7 @@ class PangoraAppState(
             is ApiResult.Success -> storeProfile(res.data)
             is ApiResult.Error -> if (res.code == 401 && isSignedIn && !hasValidSession()) {
                 sessionExpired = true
-                showToast("Sesimu berakhir. Silakan masuk lagi.")
+                showToast("Sesimu berakhir. Silakan masuk lagi.", isError = true)
             }
         }
     }
@@ -488,7 +491,7 @@ class PangoraAppState(
             val refresh = res.refreshToken
             val user = res.user
             if (access.isNullOrBlank() || refresh.isNullOrBlank() || user == null) {
-                showToast("Respons server tidak lengkap. Coba lagi.")
+                showToast("Respons server tidak lengkap. Coba lagi.", isError = true)
                 return@submit
             }
             if (!user.emailVerified) {
@@ -535,7 +538,7 @@ class PangoraAppState(
             val access = res.accessToken
             val refresh = res.refreshToken
             if (access.isNullOrBlank() || refresh.isNullOrBlank()) {
-                showToast("Respons server tidak lengkap. Coba lagi.")
+                showToast("Respons server tidak lengkap. Coba lagi.", isError = true)
                 return@submit
             }
             val user = res.user ?: UserDto(fullName = profile.name, email = profile.email)
@@ -686,7 +689,7 @@ class PangoraAppState(
             val found = locate()
             isBusy = false
             if (found == null) {
-                showToast("Lokasi belum terbaca. Nyalakan GPS atau isi alamat manual.")
+                showToast("Lokasi belum terbaca. Nyalakan GPS atau isi alamat manual.", isError = true)
             } else {
                 val (point, label, detail) = found
                 activeLat = point.lat
@@ -707,7 +710,7 @@ class PangoraAppState(
                 activeLat = point.lat
                 activeLng = point.lng
             } else {
-                showToast("Titik alamat tidak ditemukan. Jarak warung memakai pusat Kampus USU.")
+                showToast("Titik alamat tidak ditemukan. Jarak warung memakai pusat Kampus USU.", isError = true)
             }
             profile = profile.copy(addressLabel = label, addressDetail = detail)
             onSuccess()
@@ -719,7 +722,7 @@ class PangoraAppState(
             showToast("Mencari lokasimu…")
             val found = locate()
             if (found == null) {
-                showToast("Lokasi belum terbaca. Pastikan GPS aktif.")
+                showToast("Lokasi belum terbaca. Pastikan GPS aktif.", isError = true)
                 return@launchUser
             }
             val (point, label, detail) = found
@@ -906,7 +909,7 @@ class PangoraAppState(
                     db.deletePendingExpense(request.id.orEmpty())
                     queuedExpenses = queuedExpenses.filter { it.id != request.id }
                     rebuildExpenses()
-                    showToast("Catatan \"${request.title}\" ditolak server: ${res.message}")
+                    showToast("Catatan \"${request.title}\" ditolak server: ${res.message}", isError = true)
                 }
             }
         }
@@ -996,7 +999,7 @@ class PangoraAppState(
                 .mapNotNull { (slot, meal) -> meal?.takeIf { it.menuId.isNotBlank() }?.let { AssignMealSlotRequestDto(target, slot.toApi(), it.menuId) } }
         }
         if (requests.isEmpty()) {
-            showToast("Minggu ini belum punya rencana untuk disalin.")
+            showToast("Minggu ini belum punya rencana untuk disalin.", isError = true)
             return
         }
         submit({
@@ -1091,14 +1094,14 @@ class PangoraAppState(
         }
         runCatching {
             context.startActivity(Intent.createChooser(sendIntent, "Bagikan").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        }.onFailure { showToast("Tidak ada aplikasi untuk membagikan.") }
+        }.onFailure { showToast("Tidak ada aplikasi untuk membagikan.", isError = true) }
     }
 
     fun openWarungInMaps(warung: WarungItem) {
         val uri = Uri.parse("geo:0,0?q=${Uri.encode("${warung.name}, ${warung.address}")}")
         runCatching {
             context.startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        }.onFailure { showToast("Aplikasi peta tidak ditemukan di HP ini.") }
+        }.onFailure { showToast("Aplikasi peta tidak ditemukan di HP ini.", isError = true) }
     }
 
     // ---------------------------------------------------------------------
@@ -1283,7 +1286,7 @@ class PangoraAppState(
 
     fun uploadPhoto(bytes: ByteArray?, onUploaded: (String) -> Unit) {
         if (bytes == null) {
-            showToast("Foto tidak bisa dibaca. Pilih foto lain.")
+            showToast("Foto tidak bisa dibaca. Pilih foto lain.", isError = true)
             return
         }
         val part = MultipartBody.Part.createFormData("file", "foto.jpg", bytes.toRequestBody("image/jpeg".toMediaType()))

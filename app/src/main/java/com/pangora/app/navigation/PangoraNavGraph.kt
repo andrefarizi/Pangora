@@ -333,7 +333,7 @@ fun PangoraApp() {
                 var remindersWanted by remember { mutableStateOf(false) }
                 val askNotifications = rememberNotificationPermissionRequest { granted ->
                     state.remindersMasterEnabled = remindersWanted && granted
-                    if (remindersWanted && !granted) state.showToast("Izin notifikasi ditolak. Pengingat bisa dinyalakan nanti di Profil.")
+                    if (remindersWanted && !granted) state.showToast("Izin notifikasi ditolak. Pengingat bisa dinyalakan nanti di Profil.", isError = true)
                     navController.navigate(PangoraRoutes.SETUP_LOCATION)
                 }
                 SetupReminderScreen(
@@ -355,7 +355,7 @@ fun PangoraApp() {
                 val openComplete = { navController.navigate(PangoraRoutes.SETUP_COMPLETE) }
                 val askLocation = rememberLocationPermissionRequest { granted ->
                     if (granted) state.useGpsForSetup(openComplete)
-                    else state.showToast("Izin lokasi ditolak. Isi alamatmu secara manual.")
+                    else state.showToast("Izin lokasi ditolak. Isi alamatmu secara manual.", isError = true)
                 }
                 LocationPermissionScreen(
                     isBusy = state.isBusy,
@@ -465,7 +465,7 @@ fun PangoraApp() {
 
             composable(PangoraRoutes.PROFILE) {
                 val askNotifications = rememberNotificationPermissionRequest { granted ->
-                    if (granted) state.setRemindersEnabled(true) else state.showToast("Izin notifikasi ditolak. Nyalakan lewat pengaturan HP.")
+                    if (granted) state.setRemindersEnabled(true) else state.showToast("Izin notifikasi ditolak. Nyalakan lewat pengaturan HP.", isError = true)
                 }
                 val isCreator = state.profile.role == UserRole.CREATOR
                 LaunchedEffect(isCreator) {
@@ -996,7 +996,7 @@ fun PangoraApp() {
             }
             composable(PangoraRoutes.MEAL_REMINDERS) {
                 val askNotifications = rememberNotificationPermissionRequest { granted ->
-                    if (granted) state.setRemindersEnabled(true) else state.showToast("Izin notifikasi ditolak. Nyalakan lewat pengaturan HP.")
+                    if (granted) state.setRemindersEnabled(true) else state.showToast("Izin notifikasi ditolak. Nyalakan lewat pengaturan HP.", isError = true)
                 }
                 MealRemindersScreen(
                     masterEnabled = state.remindersMasterEnabled,
@@ -1134,7 +1134,7 @@ fun PangoraApp() {
                 .statusBarsPadding()
                 .padding(top = 12.dp)
         ) {
-            state.toastMessage?.let { PangoraToast(message = it) }
+            state.toastMessage?.let { PangoraToast(message = it, isError = state.toastIsError) }
         }
 
         // Root ModalBottomSheets
@@ -1148,7 +1148,7 @@ fun PangoraApp() {
                 },
                 onUseCurrentGps = { granted ->
                     state.showLocationSheet = false
-                    if (granted) state.useCurrentGpsLocation() else state.showToast("Izin lokasi ditolak. Nyalakan lewat pengaturan HP.")
+                    if (granted) state.useCurrentGpsLocation() else state.showToast("Izin lokasi ditolak. Nyalakan lewat pengaturan HP.", isError = true)
                 },
                 onDismiss = { state.showLocationSheet = false }
             )
