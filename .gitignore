@@ -21,3 +21,6 @@ backend/uploads/*
 admin-web/.next/
 admin-web/.env.local
 admin-web/out/
+
+# Tangkapan layar mentah QA (sudah tertanam di laporan-bug.html)
+qa-report/bukti*/
