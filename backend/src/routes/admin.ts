@@ -252,18 +252,33 @@ router.patch(
   '/users/:id/status',
   asyncHandler(async (req, res) => {
     const accountStatus = z.enum(['ACTIVE', 'WARNED', 'BLOCKED']).parse(req.body?.accountStatus);
+    const target = await query('SELECT role FROM users WHERE id = $1', [req.params.id]);
+    if (target.rowCount === 0) throw new HttpError(404, 'Pengguna tidak ditemukan.');
+    if (req.params.id === req.user!.sub) throw new HttpError(400, 'Status akunmu sendiri tidak bisa diubah.');
+    if (!['USER', 'CREATOR'].includes(target.rows[0].role) && req.user!.role !== 'SUPER_ADMIN') {
+      throw new HttpError(403, 'Hanya Super Admin yang bisa mengubah status akun admin.');
+    }
     const updated = await query(
       'UPDATE users SET account_status = $1, updated_at = NOW() WHERE id = $2 RETURNING id, full_name, email, role, account_status',
       [accountStatus, req.params.id]
     );
-    if (updated.rowCount === 0) throw new HttpError(404, 'Pengguna tidak ditemukan.');
+    if (accountStatus === 'BLOCKED') {
+      await query('UPDATE refresh_tokens SET revoked_at = NOW() WHERE user_id = $1 AND revoked_at IS NULL', [req.params.id]);
+    }
+    if (accountStatus === 'WARNED') {
+      await query(
+        `INSERT INTO notifications (user_id, group_label, type, title, body, is_unread)
+         VALUES ($1,'Hari ini','system','Akunmu mendapat peringatan','Moderator menemukan aktivitas yang melanggar panduan komunitas. Pelanggaran berikutnya bisa membuat akunmu diblokir.',true)`,
+        [req.params.id]
+      );
+    }
     await logAdminAudit({
       adminId: req.user!.sub,
       adminName: req.user!.name,
       action: 'UPDATE_USER_STATUS',
       entityType: 'USER',
       entityId: req.params.id,
-      details: { accountStatus },
+      details: { name: updated.rows[0].full_name, accountStatus },
     });
     res.json({ user: updated.rows[0] });
   })
@@ -275,6 +290,7 @@ router.patch(
   asyncHandler(async (req, res) => {
     const role = z.enum(['USER', 'CREATOR', 'MODERATOR', 'DATA_ADMIN', 'SUPER_ADMIN']).parse(req.body?.role);
     const isCreator = role === 'CREATOR';
+    if (req.params.id === req.user!.sub) throw new HttpError(400, 'Peran akunmu sendiri tidak bisa diubah.');
     const updated = await query(
       'UPDATE users SET role = $1, is_creator = (is_creator OR $2), updated_at = NOW() WHERE id = $3 RETURNING id, full_name, email, role, account_status',
       [role, isCreator, req.params.id]
@@ -286,7 +302,7 @@ router.patch(
       action: 'UPDATE_USER_ROLE',
       entityType: 'USER',
       entityId: req.params.id,
-      details: { role },
+      details: { name: updated.rows[0].full_name, role },
     });
     res.json({ user: updated.rows[0] });
   })
