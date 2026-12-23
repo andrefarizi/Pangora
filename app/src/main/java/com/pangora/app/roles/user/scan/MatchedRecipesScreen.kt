@@ -1,5 +1,6 @@
 package com.pangora.app.roles.user.scan
 
+import com.pangora.app.core.designsystem.components.PangoraOutlinedButton
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -31,9 +32,10 @@ import com.pangora.app.core.model.RecipeItem
 @Composable
 fun MatchedRecipesScreen(
     ingredients: List<IngredientItem>,
-    recipes: List<RecipeItem>,
+    recipes: List<RecipeItem>?,
     onBackClick: () -> Unit,
-    onRecipeClick: (String) -> Unit
+    onRecipeClick: (String) -> Unit,
+    onEditIngredientsClick: () -> Unit
 ) {
     Column(
         modifier = Modifier
@@ -57,13 +59,20 @@ fun MatchedRecipesScreen(
         ) {
             item {
                 Text(
-                    "${recipes.size} resep cocok dengan bahan yang kamu punya",
+                    when {
+                        recipes == null -> "Mencari resep yang cocok…"
+                        recipes.isEmpty() -> "Belum ada resep yang memakai bahan ini. Coba tambah bahan lain."
+                        else -> "${recipes.size} resep memakai bahan yang kamu punya"
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     color = Neutral500,
                     modifier = Modifier.padding(bottom = 4.dp)
                 )
             }
-            items(recipes, key = { it.id }) { recipe ->
+            if (recipes != null && recipes.isEmpty()) {
+                item { PangoraOutlinedButton(text = "Ubah Bahan", onClick = onEditIngredientsClick) }
+            }
+            items(recipes.orEmpty(), key = { it.id }) { recipe ->
                 PangoraMenuCard(
                     title = recipe.title,
                     priceFormatted = formatRupiah(recipe.costPerPortion, approx = true),
@@ -71,6 +80,7 @@ fun MatchedRecipesScreen(
                     badgeText = "${recipe.matchedIngredientsCount}/${recipe.totalIngredientsCount} bahan cocok",
                     badgeTone = if (recipe.matchedIngredientsCount == recipe.totalIngredientsCount) BadgeTone.Green else BadgeTone.Yellow,
                     imageRes = recipe.imageRes,
+                    photoUrl = recipe.photoUrl,
                     onClick = { onRecipeClick(recipe.id) }
                 )
             }

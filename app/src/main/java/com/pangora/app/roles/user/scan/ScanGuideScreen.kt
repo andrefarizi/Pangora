@@ -117,7 +117,7 @@ fun ScanGuideScreen(
     if (showPermissionDialog) {
         PangoraConfirmDialog(
             title = "Izinkan akses kamera",
-            message = "Pangora memerlukan kamera untuk mengenali bahan masakan di dapurmu. Foto tidak disimpan ke publik.",
+            message = "Pangora memerlukan kamera untuk mengenali bahan masakan di dapurmu. Foto dikirim ke layanan AI Google Gemini untuk dibaca, jadi pastikan hanya bahan makanan yang terlihat.",
             confirmText = "Izinkan Kamera",
             dismissText = "Nanti Saja",
             onConfirm = {

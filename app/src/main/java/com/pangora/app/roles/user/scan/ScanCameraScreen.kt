@@ -1,5 +1,7 @@
 package com.pangora.app.roles.user.scan
 
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.pangora.app.core.model.IngredientItem
 import android.Manifest
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
@@ -86,7 +88,7 @@ import com.pangora.app.core.designsystem.theme.Primary600
 import com.pangora.app.core.designsystem.theme.ScannerBg
 import com.pangora.app.core.designsystem.theme.ScannerSheetBg
 
-enum class ScanState { SCANNING, DETECTED, NOT_FOUND }
+enum class ScanState { READY, SCANNING, DETECTED, NOT_FOUND }
 
 /**
  * Implements Figma frames:
@@ -97,15 +99,16 @@ enum class ScanState { SCANNING, DETECTED, NOT_FOUND }
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ScanCameraScreen(
+    ingredients: List<IngredientItem>,
     onCloseClick: () -> Unit,
     onReviewIngredientsClick: () -> Unit,
     onFindRecipesClick: () -> Unit,
     onAddManualClick: () -> Unit,
-    onPhotoCaptured: ((ByteArray, () -> Unit) -> Unit)? = null
+    onPhotoCaptured: (ByteArray, onDone: (found: Boolean) -> Unit) -> Unit
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
-    var state by remember { mutableStateOf(ScanState.DETECTED) }
+    var state by rememberSaveable { mutableStateOf(ScanState.READY) }
     var flashOn by remember { mutableStateOf(false) }
     var hasCameraPermission by remember {
         mutableStateOf(
@@ -174,39 +177,6 @@ fun ScanCameraScreen(
             }
         }
 
-        // Demo state switcher pills (allows inspecting 8.3, 8.4, 8.13)
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = PangoraSpace.Md),
-            horizontalArrangement = Arrangement.Center
-        ) {
-            Row(
-                modifier = Modifier
-                    .clip(PangoraRadius.ShapePill)
-                    .background(ScannerSheetBg)
-                    .padding(3.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                listOf(
-                    ScanState.SCANNING to "Memindai",
-                    ScanState.DETECTED to "Terdeteksi",
-                    ScanState.NOT_FOUND to "Gagal"
-                ).forEach { (st, label) ->
-                    val selected = state == st
-                    Text(
-                        text = label,
-                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                        color = if (selected) Neutral900 else Neutral0.copy(alpha = 0.75f),
-                        modifier = Modifier
-                            .clip(PangoraRadius.ShapePill)
-                            .background(if (selected) Primary400 else Color.Transparent)
-                            .clickable { state = st }
-                            .padding(horizontal = 12.dp, vertical = 5.dp)
-                    )
-                }
-            }
-        }
         Spacer(Modifier.height(PangoraSpace.Sm))
 
         // Camera Viewfinder (Live CameraX when permitted & available, Figma demo fallback otherwise)
@@ -296,11 +266,6 @@ fun ScanCameraScreen(
                 }
             }
 
-            if (state == ScanState.DETECTED) {
-                DetectedTag("Telur", Modifier.align(Alignment.TopEnd).padding(top = 72.dp, end = 20.dp))
-                DetectedTag("Bayam", Modifier.align(Alignment.CenterStart).padding(start = 18.dp))
-                DetectedTag("Tempe", Modifier.align(Alignment.BottomCenter).padding(bottom = 48.dp))
-            }
         }
 
         Spacer(Modifier.height(PangoraSpace.Md))
@@ -319,6 +284,58 @@ fun ScanCameraScreen(
                 verticalArrangement = Arrangement.spacedBy(PangoraSpace.Md)
             ) {
                 when (state) {
+                    ScanState.READY -> {
+                        Text(
+                            if (hasCameraPermission) "Siap memindai" else "Kamera belum diizinkan",
+                            style = MaterialTheme.typography.titleLarge,
+                            color = Neutral0
+                        )
+                        Text(
+                            if (hasCameraPermission) "Letakkan bahan berjajar di tempat terang, lalu ambil foto."
+                            else "Izinkan kamera untuk memindai, atau tulis bahanmu secara manual.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Neutral0.copy(alpha = 0.75f),
+                            textAlign = TextAlign.Center
+                        )
+                        PangoraYellowButton(
+                            text = if (hasCameraPermission) "Ambil Foto" else "Izinkan Kamera",
+                            enabled = !hasCameraPermission || cameraAvailable,
+                            onClick = {
+                                if (!hasCameraPermission) {
+                                    permissionLauncher.launch(Manifest.permission.CAMERA)
+                                } else {
+                                    state = ScanState.SCANNING
+                                    imageCapture.takePicture(
+                                        ContextCompat.getMainExecutor(context),
+                                        object : ImageCapture.OnImageCapturedCallback() {
+                                            override fun onCaptureSuccess(image: ImageProxy) {
+                                                val bytes = imageProxyToCompressedJpeg(image)
+                                                image.close()
+                                                if (bytes == null) {
+                                                    state = ScanState.NOT_FOUND
+                                                } else {
+                                                    onPhotoCaptured(bytes) { found ->
+                                                        state = if (found) ScanState.DETECTED else ScanState.NOT_FOUND
+                                                    }
+                                                }
+                                            }
+
+                                            override fun onError(exception: ImageCaptureException) {
+                                                state = ScanState.NOT_FOUND
+                                            }
+                                        }
+                                    )
+                                }
+                            }
+                        )
+                        Text(
+                            text = "Tambah bahan manual ›",
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                            color = Primary400,
+                            modifier = Modifier.clickable(onClick = onAddManualClick)
+                        )
+                    }
+
                     ScanState.SCANNING -> {
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -353,43 +370,16 @@ fun ScanCameraScreen(
                             textAlign = TextAlign.Center
                         )
                         Text(
-                            "Tahan kamera sekitar 2 detik agar hasil deteksi akurat.",
+                            "Foto sedang dibaca. Biasanya beberapa detik, paling lama setengah menit.",
                             style = MaterialTheme.typography.bodySmall,
                             color = Neutral0.copy(alpha = 0.75f),
                             textAlign = TextAlign.Center
-                        )
-                        PangoraYellowButton(
-                            text = "Lihat Hasil Deteksi",
-                            onClick = {
-                                val uploader = onPhotoCaptured
-                                if (hasCameraPermission && cameraAvailable && uploader != null) {
-                                    imageCapture.takePicture(
-                                        ContextCompat.getMainExecutor(context),
-                                        object : ImageCapture.OnImageCapturedCallback() {
-                                            override fun onCaptureSuccess(image: ImageProxy) {
-                                                val bytes = imageProxyToCompressedJpeg(image)
-                                                image.close()
-                                                if (bytes != null) {
-                                                    uploader(bytes) { state = ScanState.DETECTED }
-                                                } else {
-                                                    state = ScanState.DETECTED
-                                                }
-                                            }
-                                            override fun onError(exception: ImageCaptureException) {
-                                                state = ScanState.DETECTED
-                                            }
-                                        }
-                                    )
-                                } else {
-                                    state = ScanState.DETECTED
-                                }
-                            }
                         )
                     }
 
                     ScanState.DETECTED -> {
                         Text(
-                            "3 bahan terdeteksi",
+                            "${ingredients.size} bahan terdeteksi",
                             style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.ExtraBold),
                             color = Neutral0
                         )
@@ -397,12 +387,11 @@ fun ScanCameraScreen(
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            DarkIngredientChip("Telur", R.drawable.img_ilustrasi_telur)
-                            DarkIngredientChip("Tempe", R.drawable.img_ilustrasi_tempe)
-                            DarkIngredientChip("Bayam", R.drawable.img_ilustrasi_sayur)
+                            ingredients.take(8).forEach { DarkIngredientChip(it.name) }
                         }
                         PangoraYellowButton(
-                            text = "Cari Resep (3)",
+                            text = "Cari Resep (${ingredients.size})",
+                            enabled = ingredients.isNotEmpty(),
                             trailingIcon = PangoraIcons.ArrowRight,
                             onClick = onFindRecipesClick
                         )
@@ -437,7 +426,7 @@ fun ScanCameraScreen(
                                 borderColor = Primary400,
                                 contentColor = Neutral0,
                                 containerColor = Color.Transparent,
-                                onClick = { state = ScanState.SCANNING },
+                                onClick = { state = ScanState.READY },
                                 modifier = Modifier.weight(1f)
                             )
                             PangoraYellowButton(
@@ -454,55 +443,17 @@ fun ScanCameraScreen(
 }
 
 @Composable
-private fun DetectedTag(label: String, modifier: Modifier = Modifier) {
-    Row(
-        modifier = modifier
-            .clip(PangoraRadius.ShapePill)
-            .background(ScannerBg.copy(alpha = 0.9f))
-            .border(1.dp, Primary400, PangoraRadius.ShapePill)
-            .padding(horizontal = 10.dp, vertical = 5.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
-        Text(label, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = Neutral0)
-        Box(
-            modifier = Modifier
-                .size(18.dp)
-                .clip(CircleShape)
-                .background(Primary500),
-            contentAlignment = Alignment.Center
-        ) {
-            PangoraIcon(PangoraIcons.Plus, contentDescription = null, tint = Neutral0, size = 12.dp)
-        }
-    }
-}
-
-@Composable
-private fun DarkIngredientChip(label: String, @DrawableRes imageRes: Int) {
+private fun DarkIngredientChip(label: String) {
     Row(
         modifier = Modifier
             .clip(PangoraRadius.ShapePill)
             .border(1.dp, Neutral0.copy(alpha = 0.4f), PangoraRadius.ShapePill)
-            .padding(start = 8.dp, end = 10.dp, top = 6.dp, bottom = 6.dp),
+            .padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        Image(
-            painter = painterResource(id = imageRes),
-            contentDescription = label,
-            modifier = Modifier.size(20.dp),
-            contentScale = ContentScale.Fit
-        )
+        PangoraIcon(PangoraIcons.CircleCheck, contentDescription = null, tint = Primary400, size = 16.dp)
         Text(label, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), color = Neutral0)
-        Box(
-            modifier = Modifier
-                .size(18.dp)
-                .clip(CircleShape)
-                .background(Primary600),
-            contentAlignment = Alignment.Center
-        ) {
-            PangoraIcon(PangoraIcons.Plus, contentDescription = null, tint = Neutral0, size = 12.dp)
-        }
     }
 }
 

@@ -85,7 +85,11 @@ fun ReviewIngredientsScreen(
         ) {
             item {
                 Text(
-                    text = if (manualCount > 0) {
+                    text = if (ingredients.isEmpty()) {
+                        "Belum ada bahan"
+                    } else if (photoCount == 0) {
+                        "$manualCount bahan ditambah manual"
+                    } else if (manualCount > 0) {
                         "$photoCount dari foto + $manualCount ditambah manual"
                     } else {
                         "${ingredients.size} bahan terbaca dari fotomu"
@@ -94,7 +98,7 @@ fun ReviewIngredientsScreen(
                     color = Neutral900
                 )
                 Text(
-                    text = "Cek jumlahnya dan hapus yang salah sebelum mencari resep.",
+                    text = if (ingredients.isEmpty()) "Tambahkan bahan yang ada di dapurmu, lalu cari resepnya." else "Cek jumlahnya dan hapus yang salah sebelum mencari resep.",
                     style = MaterialTheme.typography.bodySmall,
                     color = Neutral500
                 )
@@ -153,7 +157,7 @@ fun ReviewIngredientsScreen(
 
     if (showAddSheet) {
         var name by remember { mutableStateOf("") }
-        var qty by remember { mutableStateOf("1 ikat") }
+        var qty by remember { mutableStateOf("") }
         val quickPicks = listOf("Kangkung", "Tahu", "Wortel", "Cabai merah", "Bawang putih", "Kecap manis")
 
         ModalBottomSheet(
