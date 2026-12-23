@@ -110,6 +110,9 @@ class PangoraAppState(
     var isBusy by mutableStateOf(false)
     var sessionExpired by mutableStateOf(false)
 
+    /** Benar selama ada akun yang masuk; membedakan sesi yang berakhir dari salah kata sandi. */
+    private var isSignedIn = false
+
     // --- Katalog (contoh bawaan dipakai sampai data server atau salinan lokal tersedia) ---
     val menus = mutableStateListOf<MenuItem>().apply { addAll(PangoraMockData.menus) }
     val warungs = mutableStateListOf<WarungItem>().apply { addAll(PangoraMockData.warungs) }
@@ -194,7 +197,7 @@ class PangoraAppState(
 
     /** Menampilkan alasan kegagalan; mengembalikan pengguna ke layar masuk kalau sesinya berakhir. */
     private fun report(error: ApiResult.Error) {
-        if (error.code == 401 && !hasValidSession()) sessionExpired = true
+        if (error.code == 401 && isSignedIn && !hasValidSession()) sessionExpired = true
         showToast(error.message)
     }
 
@@ -228,6 +231,7 @@ class PangoraAppState(
 
     /** Memuat salinan lokal lalu data terbaru dari server. Dipanggil saat aplikasi dibuka dan setelah masuk. */
     fun hydrateFromBackend() {
+        isSignedIn = hasValidSession()
         launchUser {
             recentSearches = container.sessionPrefs.snapshotFlow.first().recentSearches
             if (hasValidSession()) restoreCache()
@@ -289,7 +293,7 @@ class PangoraAppState(
     private suspend fun refreshProfile() {
         when (val res = safeApiCall { api.getMe() }) {
             is ApiResult.Success -> storeProfile(res.data)
-            is ApiResult.Error -> if (res.code == 401 && !hasValidSession()) {
+            is ApiResult.Error -> if (res.code == 401 && isSignedIn && !hasValidSession()) {
                 sessionExpired = true
                 showToast("Sesimu berakhir. Silakan masuk lagi.")
             }
@@ -470,6 +474,7 @@ class PangoraAppState(
     }
 
     private suspend fun clearLocalAccount() {
+        isSignedIn = false
         container.tokenVault.clear()
         isSetupPending = false
         db.clearUserData()
@@ -503,11 +508,12 @@ class PangoraAppState(
     }
 
     private fun startSession(user: UserDto, accessToken: String, refreshToken: String) {
+        // Token disimpan lebih dulu karena layar berikutnya langsung memuat data akun ini.
+        container.tokenVault.saveTokens(accessToken, refreshToken)
         scope.launch {
             resetUserState()
             sessionExpired = false
             db.clearUserData()
-            container.tokenVault.saveTokens(accessToken, refreshToken)
             container.sessionPrefs.setUserEmail(user.email)
             container.sessionPrefs.setOnboardingSeen(true)
             isSetupPending = !user.onboardingCompleted
