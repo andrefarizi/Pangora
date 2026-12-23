@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { query } from '../db/pool';
 import { asyncHandler, HttpError } from '../middleware/errorHandler';
 import { requireAuth, requireRoles } from '../middleware/auth';
+import { getAppSettings, settingsSchema } from '../services/appSettings';
 import { logAdminAudit } from '../utils/audit';
 import { slugify } from '../utils/jwt';
 
@@ -438,10 +439,11 @@ router.post(
       })
       .parse(req.body);
 
+    const { hemat_threshold_idr: hematLimit } = await getAppSettings();
     const inserted = await query(
       `INSERT INTO warung_menus (slug, warung_id, name, price_idr, category, calories_kcal, protein_g, is_hemat, badge_label)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *`,
-      [slugify(body.name), req.params.id, body.name, body.priceIdr, body.category, body.caloriesKcal, body.proteinG, body.priceIdr <= 10000, body.priceIdr <= 10000 ? 'Hemat' : 'Sesuai budget']
+      [slugify(body.name), req.params.id, body.name, body.priceIdr, body.category, body.caloriesKcal, body.proteinG, body.priceIdr <= hematLimit, body.priceIdr <= hematLimit ? 'Hemat' : 'Sesuai budget']
     );
     res.status(201).json({ menu: inserted.rows[0] });
   })
@@ -700,18 +702,29 @@ router.patch('/tickets/:id', asyncHandler(async (req, res) => {
 
 // A10 — Settings & Audit Logs
 router.get('/settings', asyncHandler(async (_req, res) => {
-  const sRes = await query('SELECT * FROM app_settings ORDER BY key ASC');
-  res.json({ settings: sRes.rows });
+  res.json({ settings: await getAppSettings() });
 }));
 
 router.put('/settings', asyncHandler(async (req, res) => {
-  const body = z.record(z.any()).parse(req.body);
+  const body = settingsSchema.parse(req.body);
+  const before = await getAppSettings();
   for (const [key, val] of Object.entries(body)) {
     await query(
       `INSERT INTO app_settings (key, value_json, updated_at)
        VALUES ($1,$2::jsonb,NOW())
        ON CONFLICT (key) DO UPDATE SET value_json = EXCLUDED.value_json, updated_at = NOW()`,
       [key, JSON.stringify(val)]
+    );
+  }
+  const threshold = body.hemat_threshold_idr;
+  if (threshold !== undefined && threshold !== before.hemat_threshold_idr) {
+    await query(
+      `UPDATE warung_menus SET
+         is_hemat = price_idr <= $1,
+         badge_label = CASE WHEN badge_label IN ('Hemat', 'Sesuai budget')
+                            THEN CASE WHEN price_idr <= $1 THEN 'Hemat' ELSE 'Sesuai budget' END
+                            ELSE badge_label END`,
+      [threshold]
     );
   }
   await logAdminAudit({
@@ -721,8 +734,7 @@ router.put('/settings', asyncHandler(async (req, res) => {
     entityType: 'SETTINGS',
     details: body,
   });
-  const sRes = await query('SELECT * FROM app_settings ORDER BY key ASC');
-  res.json({ settings: sRes.rows, message: 'Pengaturan aplikasi berhasil disimpan.' });
+  res.json({ settings: await getAppSettings(), message: 'Pengaturan aplikasi berhasil disimpan.' });
 }));
 
 router.get('/audit-logs', asyncHandler(async (req, res) => {
