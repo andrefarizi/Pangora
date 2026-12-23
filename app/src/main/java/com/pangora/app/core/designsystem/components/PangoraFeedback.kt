@@ -257,7 +257,8 @@ fun PangoraWeeklyBarChart(
         verticalAlignment = Alignment.Bottom
     ) {
         labels.forEachIndexed { idx, label ->
-            val ratio = (values.getOrElse(idx) { 0f } / maxVal).coerceIn(0.14f, 1f)
+            val value = values.getOrElse(idx) { 0f }
+            val ratio = if (value <= 0f) 0.03f else (value / maxVal).coerceIn(0.1f, 1f)
             val isHighlighted = idx == highlightedIndex
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,

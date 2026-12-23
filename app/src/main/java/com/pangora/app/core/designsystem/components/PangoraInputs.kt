@@ -1,5 +1,7 @@
 package com.pangora.app.core.designsystem.components
 
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.input.ImeAction
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -171,6 +173,7 @@ fun PangoraSearchBar(
     onFilterClick: (() -> Unit)? = null,
     onSearch: (() -> Unit)? = null
 ) {
+    val focusManager = LocalFocusManager.current
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -205,7 +208,11 @@ fun PangoraSearchBar(
                     singleLine = true,
                     textStyle = MaterialTheme.typography.bodyMedium.copy(color = Neutral900),
                     cursorBrush = SolidColor(Primary600),
-                    keyboardActions = KeyboardActions(onSearch = { onSearch?.invoke() }),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = {
+                        focusManager.clearFocus()
+                        onSearch?.invoke()
+                    }),
                     modifier = Modifier.fillMaxWidth(),
                     decorationBox = { inner ->
                         if (query.isEmpty()) {

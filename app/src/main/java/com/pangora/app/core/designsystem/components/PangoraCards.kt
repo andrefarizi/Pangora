@@ -1,5 +1,7 @@
 package com.pangora.app.core.designsystem.components
 
+import com.pangora.app.core.util.resolvePhotoUrl
+import coil3.compose.AsyncImage
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -164,7 +166,8 @@ fun PangoraMenuCard(
     badgeTone: BadgeTone,
     @DrawableRes imageRes: Int,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    photoUrl: String? = null
 ) {
     Surface(
         modifier = modifier
@@ -180,8 +183,9 @@ fun PangoraMenuCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(PangoraSpace.Sm)
         ) {
-            Image(
-                painter = painterResource(id = imageRes),
+            PangoraPhoto(
+                photoUrl = photoUrl,
+                    imageRes = imageRes,
                 contentDescription = title,
                 modifier = Modifier
                     .size(84.dp)
@@ -374,7 +378,8 @@ fun PangoraRecipeFeedCard(
     onBookmarkClick: () -> Unit,
     onAuthorClick: () -> Unit,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    photoUrl: String? = null
 ) {
     Surface(
         modifier = modifier
@@ -392,8 +397,9 @@ fun PangoraRecipeFeedCard(
                     .height(172.dp)
                     .clip(PangoraRadius.ShapeMd)
             ) {
-                Image(
-                    painter = painterResource(id = imageRes),
+                PangoraPhoto(
+                    photoUrl = photoUrl,
+                    imageRes = imageRes,
                     contentDescription = title,
                     modifier = Modifier.matchParentSize(),
                     contentScale = ContentScale.Crop
@@ -668,7 +674,8 @@ fun PangoraUploadBox(
     subtitle: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    @DrawableRes previewImage: Int? = null
+    @DrawableRes previewImage: Int? = null,
+    photoUrl: String? = null
 ) {
     Box(
         modifier = modifier
@@ -680,7 +687,14 @@ fun PangoraUploadBox(
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
-        if (previewImage != null) {
+        if (photoUrl != null) {
+            AsyncImage(
+                model = resolvePhotoUrl(photoUrl),
+                contentDescription = label,
+                modifier = Modifier.fillMaxWidth().height(160.dp),
+                contentScale = ContentScale.Crop
+            )
+        } else if (previewImage != null) {
             Image(
                 painter = painterResource(id = previewImage),
                 contentDescription = label,
@@ -764,5 +778,29 @@ fun PangoraStatCard(
                 maxLines = 2
             )
         }
+    }
+}
+
+/** Foto unggahan pengguna; kalau tidak ada atau gagal dimuat, memakai gambar bawaan [imageRes]. */
+@Composable
+fun PangoraPhoto(
+    photoUrl: String?,
+    @DrawableRes imageRes: Int,
+    contentDescription: String?,
+    modifier: Modifier = Modifier,
+    contentScale: ContentScale = ContentScale.Crop
+) {
+    val fallback = painterResource(id = imageRes)
+    if (photoUrl.isNullOrBlank()) {
+        Image(painter = fallback, contentDescription = contentDescription, modifier = modifier, contentScale = contentScale)
+    } else {
+        AsyncImage(
+            model = resolvePhotoUrl(photoUrl),
+            contentDescription = contentDescription,
+            modifier = modifier,
+            placeholder = fallback,
+            error = fallback,
+            contentScale = contentScale
+        )
     }
 }
