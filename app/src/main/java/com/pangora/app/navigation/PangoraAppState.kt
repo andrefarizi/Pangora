@@ -1039,7 +1039,7 @@ class PangoraAppState(
     fun applyAutoPlan(daysCount: Int, usePantry: Boolean, onSuccess: () -> Unit) {
         submit({ api.generateMealPlan(autoPlanRequest(daysCount, usePantry, preview = false)) }) { res ->
             storePlan(res.mealPlan)
-            showToast("Rencana makan $daysCount hari berhasil diterapkan")
+            showToast("Rencana $daysCount hari mulai besok sudah diterapkan")
             onSuccess()
         }
     }

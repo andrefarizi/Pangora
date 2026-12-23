@@ -214,7 +214,7 @@ fun MealPlanScreen(
                         icon = PangoraIcons.WandSparkles,
                         title = "Buat otomatis",
                         badge = "Disarankan",
-                        subtitle = "Pangora menyusun menu mulai hari ini sesuai budget, selera, dan bahan di dapurmu.",
+                        subtitle = "Pangora menyusun menu mulai besok sesuai budget, selera, dan bahan di dapurmu.",
                         highlighted = true,
                         onClick = onAutoPlanClick
                     )
@@ -459,7 +459,13 @@ private fun MealSlotCard(
                     contentAlignment = Alignment.Center
                 ) {
                     Image(
-                        painter = painterResource(id = R.drawable.img_ilustrasi_malam),
+                        painter = painterResource(
+                            id = when (slotType) {
+                                MealSlotType.BREAKFAST -> R.drawable.img_pengingat_sarapan
+                                MealSlotType.LUNCH -> R.drawable.img_pengingat_siang
+                                else -> R.drawable.img_pengingat_malam
+                            }
+                        ),
                         contentDescription = null,
                         modifier = Modifier.size(34.dp),
                         contentScale = ContentScale.Fit

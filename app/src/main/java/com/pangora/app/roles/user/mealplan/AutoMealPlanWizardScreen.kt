@@ -124,7 +124,7 @@ fun AutoMealPlanWizardScreen(
                     verticalArrangement = Arrangement.spacedBy(PangoraSpace.Md)
                 ) {
                     Text(
-                        "Atur sekali, Pangora susun menunya. Semua bisa diubah lagi setelah rencana jadi.",
+                        "Atur sekali, Pangora susun menunya mulai besok. Semua bisa diubah lagi setelah rencana jadi.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = Neutral500
                     )
@@ -178,7 +178,7 @@ fun AutoMealPlanWizardScreen(
 
             AutoPlanStep.PREVIEW -> preview?.let { plan ->
                 val planDays = plan.days.size.coerceAtLeast(1)
-                val average = plan.totalCost / planDays
+                val average = plan.totalCost / planDays / 100 * 100
                 val saved = plan.dailyBudget * planDays - plan.totalCost
                 Column(
                     modifier = Modifier
@@ -191,7 +191,7 @@ fun AutoMealPlanWizardScreen(
                         Column(modifier = Modifier.padding(PangoraSpace.Lg), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             PangoraBadge("${plan.days.size} hari · ${plan.days.sumOf { it.meals.size }} menu", BadgeTone.Green)
                             Text("Total makan ≈ ${formatRupiah(plan.totalCost)}", style = MaterialTheme.typography.headlineSmall, color = Primary700)
-                            Text("Rata-rata ${formatRupiah(average)}/hari, " + if (saved >= 0) "hemat ${formatRupiah(saved)} dari budget" else "lebih ${formatRupiah(-saved)} dari budget", style = MaterialTheme.typography.bodySmall, color = Neutral500)
+                            Text("Rata-rata ±${formatRupiah(average)}/hari, " + if (saved >= 0) "hemat ${formatRupiah(saved)} dari budget" else "lebih ${formatRupiah(-saved)} dari budget", style = MaterialTheme.typography.bodySmall, color = Neutral500)
                         }
                     }
                     plan.days.forEach { day ->
