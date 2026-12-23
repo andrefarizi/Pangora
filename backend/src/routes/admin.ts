@@ -349,13 +349,14 @@ router.patch(
 router.get(
   '/warungs',
   asyncHandler(async (_req, res) => {
+    const limits = await getAppSettings();
     const wRes = await query(
       `SELECT w.*,
               (SELECT COUNT(*)::int FROM warung_menus m WHERE m.warung_id = w.id) AS menu_count,
               EXTRACT(DAY FROM NOW() - w.last_price_survey_at)::int AS price_age_days
        FROM warungs w ORDER BY w.name ASC`
     );
-    res.json({ warungs: wRes.rows });
+    res.json({ warungs: wRes.rows, stalePriceDays: limits.stale_price_days });
   })
 );
 
@@ -402,9 +403,9 @@ router.patch(
   asyncHandler(async (req, res) => {
     const body = z
       .object({
-        name: z.string().optional(),
-        address: z.string().optional(),
-        lowestPriceIdr: z.number().int().optional(),
+        name: z.string().trim().min(2).max(120).optional(),
+        address: z.string().trim().min(4).max(300).optional(),
+        lowestPriceIdr: z.number().int().min(500).max(1000000).optional(),
         isOpen: z.boolean().optional(),
         verificationStatus: z.enum(['PENDING', 'VERIFIED']).optional(),
         markSurveyed: z.boolean().optional(),
@@ -423,6 +424,14 @@ router.patch(
       [body.name ?? null, body.address ?? null, body.lowestPriceIdr ?? null, body.isOpen ?? null, body.verificationStatus ?? null, body.markSurveyed ?? false, req.params.id]
     );
     if (updated.rowCount === 0) throw new HttpError(404, 'Warung tidak ditemukan.');
+    await logAdminAudit({
+      adminId: req.user!.sub,
+      adminName: req.user!.name,
+      action: body.markSurveyed ? 'SURVEY_WARUNG' : 'UPDATE_WARUNG',
+      entityType: 'WARUNG',
+      entityId: req.params.id,
+      details: { name: updated.rows[0].name, ...body },
+    });
     res.json({ warung: updated.rows[0] });
   })
 );
@@ -440,12 +449,22 @@ router.post(
       })
       .parse(req.body);
 
+    const warung = await query('SELECT name FROM warungs WHERE id = $1', [req.params.id]);
+    if (warung.rowCount === 0) throw new HttpError(404, 'Warung tidak ditemukan.');
     const { hemat_threshold_idr: hematLimit } = await getAppSettings();
     const inserted = await query(
       `INSERT INTO warung_menus (slug, warung_id, name, price_idr, category, calories_kcal, protein_g, is_hemat, badge_label)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *`,
       [slugify(body.name), req.params.id, body.name, body.priceIdr, body.category, body.caloriesKcal, body.proteinG, body.priceIdr <= hematLimit, body.priceIdr <= hematLimit ? 'Hemat' : 'Sesuai budget']
     );
+    await logAdminAudit({
+      adminId: req.user!.sub,
+      adminName: req.user!.name,
+      action: 'CREATE_MENU',
+      entityType: 'MENU',
+      entityId: inserted.rows[0].id,
+      details: { name: body.name, warungName: warung.rows[0].name, priceIdr: body.priceIdr },
+    });
     res.status(201).json({ menu: inserted.rows[0] });
   })
 );
@@ -474,10 +493,10 @@ router.patch(
       .parse(req.body);
 
     const pRes = await query(
-      'UPDATE warung_proposals SET status = $1, review_note = $2 WHERE id = $3 RETURNING *',
+      "UPDATE warung_proposals SET status = $1, review_note = $2 WHERE id = $3 AND status = 'PENDING' RETURNING *",
       [body.status, body.reviewNote, req.params.id]
     );
-    if (pRes.rowCount === 0) throw new HttpError(404, 'Usulan warung tidak ditemukan.');
+    if (pRes.rowCount === 0) throw new HttpError(409, 'Usulan ini tidak ditemukan atau sudah ditinjau.');
     const prop = pRes.rows[0];
 
     if (body.status === 'APPROVED') {
@@ -485,6 +504,18 @@ router.patch(
         `INSERT INTO warungs (slug, name, address, description, area_tag, latitude, longitude, categories, price_range, lowest_price_idr, verification_status, last_price_survey_at)
          VALUES ($1,$2,$3,$4,$5,$6,$7,'Usulan Komunitas',$8,$9,'VERIFIED',NOW())`,
         [slugify(prop.warung_name), prop.warung_name, prop.address, prop.menu_sample, prop.area_tag, prop.latitude, prop.longitude, `Rp${Math.round(prop.suggested_price_idr / 1000)}rb`, prop.suggested_price_idr]
+      );
+    }
+    if (prop.submitted_by) {
+      const approved = body.status === 'APPROVED';
+      await query(
+        `INSERT INTO notifications (user_id, group_label, type, title, body, is_unread)
+         VALUES ($1,'Hari ini','system',$2,$3,true)`,
+        [
+          prop.submitted_by,
+          approved ? `Usulan "${prop.warung_name}" diterima!` : `Usulan "${prop.warung_name}" belum bisa ditambahkan`,
+          approved ? 'Terima kasih! Warungnya sekarang bisa ditemukan di peta Pangora.' : body.reviewNote || 'Datanya belum bisa kami pastikan.',
+        ]
       );
     }
     await logAdminAudit({
