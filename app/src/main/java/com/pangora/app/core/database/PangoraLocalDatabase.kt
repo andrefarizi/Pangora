@@ -8,7 +8,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 data class RecipeDraftEntity(
-    val id: String = "active_draft",
+    /** ID pemilik draf; satu akun punya satu draf aktif. */
+    val id: String,
     val remoteId: String? = null,
     val title: String,
     val story: String,
@@ -19,33 +20,14 @@ data class RecipeDraftEntity(
     val costPerPortion: Int,
     val ingredientsJson: String,
     val stepsJson: String,
+    val photoUrl: String? = null,
     val updatedAt: Long = System.currentTimeMillis()
 )
 
-data class CachedExpenseEntity(
-    val id: String,
-    val title: String,
-    val amount: Int,
-    val mealSlot: String,
-    val mode: String,
-    val dateLabel: String,
-    val timeLabel: String,
-    val note: String
-)
+/** Catatan pengeluaran yang dibuat saat offline dan menunggu dikirim. */
+data class PendingExpenseEntity(val id: String, val userId: String, val json: String)
 
-data class CachedShoppingItemEntity(
-    val id: String,
-    val name: String,
-    val qty: String,
-    val estimatedPrice: Int,
-    val category: String,
-    val isChecked: Boolean
-)
-
-/**
- * Typed SQLite local database for offline-first recipe draft autosave,
- * daily expense cache, and shopping checklist state (zero KSP/AGP 9 friction).
- */
+/** Penyimpanan lokal: draf resep per akun, salinan data akun untuk mode offline, dan antrean pengeluaran. */
 class PangoraLocalDatabase(context: Context) :
     SQLiteOpenHelper(context, DB_NAME, null, DB_VERSION) {
 
@@ -64,42 +46,22 @@ class PangoraLocalDatabase(context: Context) :
                 cost_per_portion INTEGER NOT NULL,
                 ingredients_json TEXT NOT NULL,
                 steps_json TEXT NOT NULL,
+                photo_url TEXT,
                 updated_at INTEGER NOT NULL
             )
             """.trimIndent()
         )
-        db.execSQL(
-            """
-            CREATE TABLE IF NOT EXISTS expense_cache (
-                id TEXT PRIMARY KEY,
-                title TEXT NOT NULL,
-                amount INTEGER NOT NULL,
-                meal_slot TEXT NOT NULL,
-                mode TEXT NOT NULL,
-                date_label TEXT NOT NULL,
-                time_label TEXT NOT NULL,
-                note TEXT NOT NULL
-            )
-            """.trimIndent()
-        )
-        db.execSQL(
-            """
-            CREATE TABLE IF NOT EXISTS shopping_items_cache (
-                id TEXT PRIMARY KEY,
-                name TEXT NOT NULL,
-                qty TEXT NOT NULL,
-                estimated_price INTEGER NOT NULL,
-                category TEXT NOT NULL,
-                is_checked INTEGER NOT NULL
-            )
-            """.trimIndent()
-        )
+        db.execSQL("CREATE TABLE IF NOT EXISTS user_cache (key TEXT PRIMARY KEY, json TEXT NOT NULL)")
+        db.execSQL("CREATE TABLE IF NOT EXISTS pending_expenses (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, json TEXT NOT NULL)")
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        db.execSQL("DROP TABLE IF EXISTS recipe_drafts")
-        db.execSQL("DROP TABLE IF EXISTS expense_cache")
-        db.execSQL("DROP TABLE IF EXISTS shopping_items_cache")
+        if (oldVersion < 2) {
+            // Draf versi 1 hanya berisi contoh bawaan; cache lama digantikan user_cache.
+            db.execSQL("DROP TABLE IF EXISTS recipe_drafts")
+            db.execSQL("DROP TABLE IF EXISTS expense_cache")
+            db.execSQL("DROP TABLE IF EXISTS shopping_items_cache")
+        }
         onCreate(db)
     }
 
@@ -116,12 +78,13 @@ class PangoraLocalDatabase(context: Context) :
             put("cost_per_portion", draft.costPerPortion)
             put("ingredients_json", draft.ingredientsJson)
             put("steps_json", draft.stepsJson)
+            put("photo_url", draft.photoUrl)
             put("updated_at", draft.updatedAt)
         }
         writableDatabase.insertWithOnConflict("recipe_drafts", null, cv, SQLiteDatabase.CONFLICT_REPLACE)
     }
 
-    suspend fun getRecipeDraft(id: String = "active_draft"): RecipeDraftEntity? = withContext(Dispatchers.IO) {
+    suspend fun getRecipeDraft(id: String): RecipeDraftEntity? = withContext(Dispatchers.IO) {
         readableDatabase.rawQuery("SELECT * FROM recipe_drafts WHERE id = ? LIMIT 1", arrayOf(id)).use { c ->
             if (!c.moveToFirst()) return@withContext null
             RecipeDraftEntity(
@@ -136,89 +99,58 @@ class PangoraLocalDatabase(context: Context) :
                 costPerPortion = c.getInt(c.getColumnIndexOrThrow("cost_per_portion")),
                 ingredientsJson = c.getString(c.getColumnIndexOrThrow("ingredients_json")),
                 stepsJson = c.getString(c.getColumnIndexOrThrow("steps_json")),
+                photoUrl = c.getString(c.getColumnIndexOrThrow("photo_url")),
                 updatedAt = c.getLong(c.getColumnIndexOrThrow("updated_at"))
             )
         }
     }
 
-    suspend fun clearRecipeDraft(id: String = "active_draft") = withContext(Dispatchers.IO) {
+    suspend fun clearRecipeDraft(id: String) = withContext(Dispatchers.IO) {
         writableDatabase.delete("recipe_drafts", "id = ?", arrayOf(id))
     }
 
-    suspend fun replaceExpenses(items: List<CachedExpenseEntity>) = withContext(Dispatchers.IO) {
-        val db = writableDatabase
-        db.beginTransaction()
-        try {
-            db.delete("expense_cache", null, null)
-            items.forEach { e ->
-                val cv = ContentValues().apply {
-                    put("id", e.id)
-                    put("title", e.title)
-                    put("amount", e.amount)
-                    put("meal_slot", e.mealSlot)
-                    put("mode", e.mode)
-                    put("date_label", e.dateLabel)
-                    put("time_label", e.timeLabel)
-                    put("note", e.note)
-                }
-                db.insert("expense_cache", null, cv)
-            }
-            db.setTransactionSuccessful()
-        } finally {
-            db.endTransaction()
+    suspend fun putCache(key: String, json: String) = withContext(Dispatchers.IO) {
+        val cv = ContentValues().apply {
+            put("key", key)
+            put("json", json)
+        }
+        writableDatabase.insertWithOnConflict("user_cache", null, cv, SQLiteDatabase.CONFLICT_REPLACE)
+    }
+
+    suspend fun getCache(key: String): String? = withContext(Dispatchers.IO) {
+        readableDatabase.rawQuery("SELECT json FROM user_cache WHERE key = ?", arrayOf(key)).use { c ->
+            if (c.moveToFirst()) c.getString(0) else null
         }
     }
 
-    suspend fun getExpenses(): List<CachedExpenseEntity> = withContext(Dispatchers.IO) {
-        val list = mutableListOf<CachedExpenseEntity>()
-        readableDatabase.rawQuery("SELECT * FROM expense_cache", null).use { c ->
-            while (c.moveToNext()) {
-                list.add(
-                    CachedExpenseEntity(
-                        id = c.getString(c.getColumnIndexOrThrow("id")),
-                        title = c.getString(c.getColumnIndexOrThrow("title")),
-                        amount = c.getInt(c.getColumnIndexOrThrow("amount")),
-                        mealSlot = c.getString(c.getColumnIndexOrThrow("meal_slot")),
-                        mode = c.getString(c.getColumnIndexOrThrow("mode")),
-                        dateLabel = c.getString(c.getColumnIndexOrThrow("date_label")),
-                        timeLabel = c.getString(c.getColumnIndexOrThrow("time_label")),
-                        note = c.getString(c.getColumnIndexOrThrow("note"))
-                    )
-                )
-            }
+    /** Dipanggil saat keluar akun. Antrean offline tetap disimpan untuk pemiliknya. */
+    suspend fun clearUserData() = withContext(Dispatchers.IO) {
+        writableDatabase.delete("user_cache", null, null)
+    }
+
+    suspend fun savePendingExpense(item: PendingExpenseEntity) = withContext(Dispatchers.IO) {
+        val cv = ContentValues().apply {
+            put("id", item.id)
+            put("user_id", item.userId)
+            put("json", item.json)
+        }
+        writableDatabase.insertWithOnConflict("pending_expenses", null, cv, SQLiteDatabase.CONFLICT_REPLACE)
+    }
+
+    suspend fun getPendingExpenses(userId: String): List<PendingExpenseEntity> = withContext(Dispatchers.IO) {
+        val list = mutableListOf<PendingExpenseEntity>()
+        readableDatabase.rawQuery("SELECT id, user_id, json FROM pending_expenses WHERE user_id = ?", arrayOf(userId)).use { c ->
+            while (c.moveToNext()) list.add(PendingExpenseEntity(c.getString(0), c.getString(1), c.getString(2)))
         }
         list
     }
 
-    suspend fun replaceShoppingItems(items: List<CachedShoppingItemEntity>) = withContext(Dispatchers.IO) {
-        val db = writableDatabase
-        db.beginTransaction()
-        try {
-            db.delete("shopping_items_cache", null, null)
-            items.forEach { s ->
-                val cv = ContentValues().apply {
-                    put("id", s.id)
-                    put("name", s.name)
-                    put("qty", s.qty)
-                    put("estimated_price", s.estimatedPrice)
-                    put("category", s.category)
-                    put("is_checked", if (s.isChecked) 1 else 0)
-                }
-                db.insert("shopping_items_cache", null, cv)
-            }
-            db.setTransactionSuccessful()
-        } finally {
-            db.endTransaction()
-        }
-    }
-
-    suspend fun updateShoppingItemChecked(id: String, checked: Boolean) = withContext(Dispatchers.IO) {
-        val cv = ContentValues().apply { put("is_checked", if (checked) 1 else 0) }
-        writableDatabase.update("shopping_items_cache", cv, "id = ?", arrayOf(id))
+    suspend fun deletePendingExpense(id: String) = withContext(Dispatchers.IO) {
+        writableDatabase.delete("pending_expenses", "id = ?", arrayOf(id))
     }
 
     companion object {
         private const val DB_NAME = "pangora_local.db"
-        private const val DB_VERSION = 1
+        private const val DB_VERSION = 2
     }
 }
