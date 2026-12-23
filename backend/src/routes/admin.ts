@@ -10,6 +10,11 @@ const router = Router();
 
 router.use(requireAuth, requireRoles('MODERATOR', 'DATA_ADMIN', 'SUPER_ADMIN'));
 
+// Tiap peran hanya memegang modulnya sendiri. Super Admin boleh semuanya.
+router.use(['/recipes', '/reports', '/users', '/banners', '/challenges', '/notifications', '/tickets'], requireRoles('MODERATOR', 'SUPER_ADMIN'));
+router.use(['/warungs', '/warung-proposals', '/ingredients'], requireRoles('DATA_ADMIN', 'SUPER_ADMIN'));
+router.use(['/settings', '/audit-logs'], requireRoles('SUPER_ADMIN'));
+
 // A1 — Overview
 router.get(
   '/overview',
