@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { query } from '../db/pool';
 import { asyncHandler, HttpError } from '../middleware/errorHandler';
 import { requireAuth } from '../middleware/auth';
-import { generateMealPlan, getActiveMealPlan } from '../services/mealPlanService';
+import { assignMealSlot, generateMealPlan, getActiveMealPlan, previewMealPlan } from '../services/mealPlanService';
 
 const router = Router();
 
@@ -25,8 +25,9 @@ router.post(
         daysCount: z.number().int().min(3).max(14).default(7),
         dailyBudgetIdr: z.number().int().min(5000).optional(),
         usePantry: z.boolean().default(true),
-        pantryItems: z.array(z.string()).default(['Telur', 'Tempe', 'Bayam']),
+        pantryItems: z.array(z.string()).default([]),
         avoidRepeats: z.boolean().default(true),
+        preview: z.boolean().default(false),
       })
       .parse(req.body);
 
@@ -36,16 +37,35 @@ router.post(
       budget = Number(bRes.rows[0]?.daily_budget_idr ?? 25000);
     }
 
-    const plan = await generateMealPlan({
+    const params = {
       userId: req.user!.sub,
       daysCount: body.daysCount,
       dailyBudgetIdr: budget,
       usePantry: body.usePantry,
       pantryItems: body.pantryItems,
       avoidRepeats: body.avoidRepeats,
-    });
+    };
 
-    res.status(201).json({ mealPlan: plan });
+    if (body.preview) {
+      res.json({ mealPlan: await previewMealPlan(params) });
+      return;
+    }
+    res.status(201).json({ mealPlan: await generateMealPlan(params) });
+  })
+);
+
+router.post(
+  '/meal-plans/slots',
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const body = z
+      .object({
+        date: z.string(),
+        mealSlot: z.enum(['SARAPAN', 'SIANG', 'MALAM']),
+        menuId: z.string().min(1),
+      })
+      .parse(req.body);
+    res.json({ mealPlan: await assignMealSlot({ userId: req.user!.sub, ...body }) });
   })
 );
 
