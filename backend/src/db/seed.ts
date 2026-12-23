@@ -588,7 +588,7 @@ async function seed() {
     const badgeRows = await client.query<{ id: string; code: string }>('SELECT id, code FROM badges');
     for (const b of badgeRows.rows) {
       const unlocked = ['MASTER_HEMAT', 'PEJUANG_SAYUR', 'KOKI_KOS'].includes(b.code);
-      const prog = unlocked ? 100 : b.code === 'SARAPAN_RAJIN' ? 8 : b.code === 'STREAK_30' ? 9 : 64000;
+      const prog = 0; // dihitung ulang dari catatan pengguna oleh syncBadges
       await client.query(
         `INSERT INTO user_badges (user_id, badge_id, progress_value, unlocked, unlocked_at)
          VALUES ($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING`,

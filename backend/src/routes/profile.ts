@@ -4,7 +4,7 @@ import { query } from '../db/pool';
 import { asyncHandler, HttpError } from '../middleware/errorHandler';
 import { requireAuth } from '../middleware/auth';
 import { uploadImage } from '../utils/upload';
-import { getUserStats } from '../services/userStatsService';
+import { getUserStats, syncBadges } from '../services/userStatsService';
 
 const router = Router();
 
@@ -24,6 +24,8 @@ async function fetchFullProfile(userId: string) {
     [userId]
   );
 
+  const stats = await getUserStats(userId);
+  await syncBadges(userId, stats);
   const badgeCntRes = await query(
     'SELECT COUNT(*)::int AS cnt FROM user_badges WHERE user_id = $1 AND unlocked = TRUE',
     [userId]
@@ -35,8 +37,6 @@ async function fetchFullProfile(userId: string) {
     latitude: 3.5621,
     longitude: 98.6565,
   };
-
-  const stats = await getUserStats(userId);
 
   return {
     id: u.id,

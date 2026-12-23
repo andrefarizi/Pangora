@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { query } from '../db/pool';
 import { asyncHandler } from '../middleware/errorHandler';
 import { requireAuth } from '../middleware/auth';
-import { getUserStats } from '../services/userStatsService';
+import { getUserStats, syncBadges } from '../services/userStatsService';
 import { dayGroup } from '../utils/dates';
 
 const router = Router();
@@ -13,7 +13,9 @@ router.get(
   requireAuth,
   asyncHandler(async (req, res) => {
     const uid = req.user!.sub;
-    const { streakDays } = await getUserStats(uid);
+    const stats = await getUserStats(uid);
+    const { streakDays } = stats;
+    await syncBadges(uid, stats);
     const chRes = await query('SELECT * FROM weekly_challenges WHERE is_active = TRUE ORDER BY created_at DESC, target_days DESC LIMIT 1');
     const bRes = await query(
       `SELECT b.id, b.code, b.title, b.description, b.target_value, b.drawable_key,
@@ -54,7 +56,9 @@ router.get(
         title: b.title,
         description: b.description,
         unlocked: Boolean(b.unlocked),
-        progressLabel: b.unlocked ? 'Terbuka' : `${b.progress_value} / ${b.target_value}`,
+        progressLabel: b.unlocked ? 'Terbuka' : b.code === 'JUARA_BUDGET'
+            ? `Rp${Math.floor(Number(b.progress_value) / 1000)}rb / Rp${Math.floor(Number(b.target_value) / 1000)}rb`
+            : `${b.progress_value} / ${b.target_value}`,
         drawableKey: b.drawable_key,
       })),
     });
