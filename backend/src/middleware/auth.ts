@@ -1,4 +1,5 @@
 import { NextFunction, Request, Response } from 'express';
+import { query } from '../db/pool';
 import { AccessTokenPayload, UserRole, verifyAccessToken } from '../utils/jwt';
 
 declare global {
@@ -9,18 +10,41 @@ declare global {
   }
 }
 
-export function requireAuth(req: Request, res: Response, next: NextFunction) {
+/**
+ * Token hanya membuktikan siapa penggunanya. Status dan peran dibaca dari database supaya
+ * akun yang diblokir atau diganti perannya langsung terdampak, tidak menunggu token kedaluwarsa.
+ */
+export async function requireAuth(req: Request, res: Response, next: NextFunction) {
   const header = req.headers.authorization;
   if (!header || !header.startsWith('Bearer ')) {
     res.status(401).json({ error: 'Token autentikasi diperlukan.' });
     return;
   }
-  const token = header.slice(7).trim();
+  let payload: AccessTokenPayload;
   try {
-    req.user = verifyAccessToken(token);
-    next();
+    payload = verifyAccessToken(header.slice(7).trim());
   } catch {
     res.status(401).json({ error: 'Token tidak valid atau sudah kedaluwarsa.' });
+    return;
+  }
+  try {
+    const found = await query<{ role: UserRole; account_status: string }>(
+      'SELECT role, account_status FROM users WHERE id = $1',
+      [payload.sub]
+    );
+    const account = found.rows[0];
+    if (!account) {
+      res.status(401).json({ error: 'Akun tidak ditemukan. Silakan masuk lagi.' });
+      return;
+    }
+    if (account.account_status === 'BLOCKED') {
+      res.status(401).json({ error: 'Akun Anda sedang dinonaktifkan oleh moderator.' });
+      return;
+    }
+    req.user = { ...payload, role: account.role };
+    next();
+  } catch (err) {
+    next(err);
   }
 }
 

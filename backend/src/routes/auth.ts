@@ -299,6 +299,9 @@ router.post(
     if (userRes.rowCount === 0) {
       throw new HttpError(401, 'Pengguna tidak ditemukan.');
     }
+    if (userRes.rows[0].account_status === 'BLOCKED') {
+      throw new HttpError(401, 'Akun Anda sedang dinonaktifkan oleh moderator.');
+    }
     await query('UPDATE refresh_tokens SET revoked_at = NOW() WHERE id = $1', [dbRes.rows[0].id]);
     const tokens = await issueTokens(userRes.rows[0]);
     res.json(tokens);
