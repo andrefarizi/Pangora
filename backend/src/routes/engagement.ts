@@ -3,6 +3,8 @@ import { z } from 'zod';
 import { query } from '../db/pool';
 import { asyncHandler } from '../middleware/errorHandler';
 import { requireAuth } from '../middleware/auth';
+import { getUserStats } from '../services/userStatsService';
+import { dayGroup } from '../utils/dates';
 
 const router = Router();
 
@@ -11,8 +13,8 @@ router.get(
   requireAuth,
   asyncHandler(async (req, res) => {
     const uid = req.user!.sub;
-    const uRes = await query('SELECT streak_days FROM users WHERE id = $1', [uid]);
-    const chRes = await query('SELECT * FROM weekly_challenges WHERE is_active = TRUE ORDER BY created_at DESC LIMIT 1');
+    const { streakDays } = await getUserStats(uid);
+    const chRes = await query('SELECT * FROM weekly_challenges WHERE is_active = TRUE ORDER BY created_at DESC, target_days DESC LIMIT 1');
     const bRes = await query(
       `SELECT b.id, b.code, b.title, b.description, b.target_value, b.drawable_key,
               COALESCE(ub.unlocked, FALSE) AS unlocked,
@@ -23,9 +25,29 @@ router.get(
       [uid]
     );
 
+    // Tujuh hari terakhir: tanggal yang punya catatan pengeluaran beserta totalnya.
+    const weekRes = await query<any>(
+      `SELECT spent_date::text AS date, SUM(amount_idr)::int AS total FROM expense_logs
+       WHERE user_id = $1 AND spent_date > CURRENT_DATE - 7 AND spent_date <= CURRENT_DATE
+       GROUP BY spent_date ORDER BY spent_date`,
+      [uid]
+    );
+    const ch = chRes.rows[0] as any;
+
     res.json({
-      streakDays: Number(uRes.rows[0]?.streak_days ?? 0),
-      activeChallenge: chRes.rows[0] || null,
+      streakDays,
+      loggedDates: weekRes.rows.map((r) => r.date),
+      activeChallenge: ch
+        ? {
+            id: ch.id,
+            title: ch.title,
+            description: ch.description,
+            targetDays: Number(ch.target_days),
+            budgetCapIdr: Number(ch.budget_cap_idr),
+            daysDone: Math.min(Number(ch.target_days), weekRes.rows.length),
+            spentIdr: weekRes.rows.reduce((sum, r) => sum + Number(r.total), 0),
+          }
+        : null,
       badges: bRes.rows.map((b: any) => ({
         id: b.id,
         code: b.code,
@@ -85,7 +107,7 @@ router.get(
     res.json({
       notifications: nRes.rows.map((n: any) => ({
         id: n.id,
-        group: n.group_label,
+        group: dayGroup(n.created_at),
         type: n.type,
         title: n.title,
         body: n.body,

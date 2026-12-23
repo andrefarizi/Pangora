@@ -4,6 +4,7 @@ import { query } from '../db/pool';
 import { asyncHandler, HttpError } from '../middleware/errorHandler';
 import { requireAuth } from '../middleware/auth';
 import { uploadImage } from '../utils/upload';
+import { getUserStats } from '../services/userStatsService';
 
 const router = Router();
 
@@ -29,11 +30,13 @@ async function fetchFullProfile(userId: string) {
   );
 
   const activeLoc = locsRes.rows.find((l: any) => l.is_active) || locsRes.rows[0] || {
-    label: 'Kos Raka, Jl. Melati',
-    address_detail: 'Jl. Melati No. 14 · 8 warung hemat sekitar',
+    label: 'Lokasi belum diatur',
+    address_detail: 'Atur alamatmu untuk melihat warung terdekat',
     latitude: 3.5621,
     longitude: 98.6565,
   };
+
+  const stats = await getUserStats(userId);
 
   return {
     id: u.id,
@@ -46,9 +49,9 @@ async function fetchFullProfile(userId: string) {
     role: u.role,
     isCreator: Boolean(u.is_creator),
     onboardingCompleted: Boolean(u.onboarding_completed),
-    streakDays: Number(u.streak_days || 0),
+    streakDays: stats.streakDays,
     badgeCount: Number(badgeCntRes.rows[0]?.cnt || 0),
-    monthlySaved: 64000,
+    monthlySaved: stats.monthlySaved,
     profileType: prefs.profile_type || 'ANAK_KOS',
     livingPlace: prefs.living_place || 'Kos / asrama',
     dietaryPreferences: prefs.restrictions || ['Halal'],
@@ -98,7 +101,7 @@ router.patch(
   asyncHandler(async (req, res) => {
     const body = z
       .object({
-        name: z.string().min(2).max(100).optional(),
+        name: z.string().trim().min(2).max(100).optional(),
         email: z.string().email().optional(),
         phone: z.string().max(30).optional(),
         bio: z.string().max(400).optional(),
@@ -108,6 +111,10 @@ router.patch(
       .parse(req.body);
 
     const uid = req.user!.sub;
+    if (body.email) {
+      const taken = await query('SELECT 1 FROM users WHERE email = $1 AND id <> $2', [body.email.toLowerCase(), uid]);
+      if (taken.rowCount && taken.rowCount > 0) throw new HttpError(409, 'Email sudah dipakai akun lain.');
+    }
     if (body.name || body.email || body.phone !== undefined || body.bio !== undefined || body.avatarUrl !== undefined) {
       await query(
         `UPDATE users SET
@@ -245,8 +252,8 @@ router.put(
         allergies: z.array(z.string()).default([]),
         spiceLevel: z.string().default('Sedang'),
         reminderSchedule: z.array(z.any()).optional(),
-        addressLabel: z.string().default('Kos Raka, Jl. Melati'),
-        addressDetail: z.string().default('Jl. Melati No. 14 · Sekitar USU'),
+        addressLabel: z.string().default('Lokasi belum diatur'),
+        addressDetail: z.string().default('Atur alamatmu untuk melihat warung terdekat'),
         latitude: z.number().default(3.5621),
         longitude: z.number().default(98.6565),
       })
