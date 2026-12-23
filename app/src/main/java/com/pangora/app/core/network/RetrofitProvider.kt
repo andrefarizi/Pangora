@@ -18,6 +18,8 @@ object RetrofitProvider {
         coerceInputValues = true
         encodeDefaults = true
         isLenient = true
+        // Server menolak field opsional bernilai null, jadi field kosong tidak ikut dikirim.
+        explicitNulls = false
     }
 
     @Volatile
@@ -62,6 +64,11 @@ object RetrofitProvider {
         val okHttp = OkHttpClient.Builder()
             .connectTimeout(3, TimeUnit.SECONDS)
             .readTimeout(15, TimeUnit.SECONDS)
+            .addInterceptor { chain ->
+                // Deteksi foto bisa mencoba dua model AI, jadi butuh waktu tunggu lebih lama.
+                val scan = chain.request().url.encodedPath.endsWith("/scan/detect")
+                (if (scan) chain.withReadTimeout(40, TimeUnit.SECONDS) else chain).proceed(chain.request())
+            }
             .writeTimeout(15, TimeUnit.SECONDS)
             .addInterceptor(AuthInterceptor(tokenVault))
             .authenticator(TokenAuthenticator(tokenVault, normalizedBase))

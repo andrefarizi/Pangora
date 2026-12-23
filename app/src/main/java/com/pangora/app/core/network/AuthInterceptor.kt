@@ -33,6 +33,9 @@ class TokenAuthenticator(
     private val json = Json { ignoreUnknownKeys = true }
     private val refreshClient = OkHttpClient()
 
+    private fun refreshBaseUrl(): String =
+        RetrofitProvider.activeHostOverride?.let { baseUrl.replace("10.0.2.2", it) } ?: baseUrl
+
     override fun authenticate(route: Route?, response: Response): Request? {
         if (response.request.header("X-Retry-Auth") != null) return null
         val path = response.request.url.encodedPath
@@ -52,7 +55,7 @@ class TokenAuthenticator(
             val body = """{"refreshToken":"$refreshToken"}"""
                 .toRequestBody("application/json".toMediaType())
             val refreshReq = Request.Builder()
-                .url("${baseUrl.trimEnd('/')}/auth/refresh")
+                .url("${refreshBaseUrl().trimEnd('/')}/auth/refresh")
                 .post(body)
                 .build()
 
@@ -60,7 +63,8 @@ class TokenAuthenticator(
                 ?: return@synchronized null
             refreshResp.use { r ->
                 if (!r.isSuccessful) {
-                    tokenVault.clear()
+                    // Hanya penolakan dari server yang mengakhiri sesi, bukan gangguan sementara.
+                    if (r.code in 400..499) tokenVault.clear()
                     return@synchronized null
                 }
                 val text = r.body?.string().orEmpty()
