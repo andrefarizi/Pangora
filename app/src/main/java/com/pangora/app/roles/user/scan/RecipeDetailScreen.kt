@@ -1,5 +1,6 @@
 package com.pangora.app.roles.user.scan
 
+import com.pangora.app.core.designsystem.components.PangoraPhoto
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -67,7 +68,7 @@ fun RecipeDetailScreen(
     onStartCookingClick: () -> Unit,
     onBackClick: () -> Unit
 ) {
-    var portions by remember { mutableIntStateOf(recipe.portions) }
+    var portions by remember(recipe.id, recipe.portions) { mutableIntStateOf(recipe.portions) }
 
     Box(modifier = Modifier.fillMaxSize().background(Neutral50)) {
         Column(
@@ -77,8 +78,9 @@ fun RecipeDetailScreen(
                 .padding(bottom = 100.dp)
         ) {
             Box(modifier = Modifier.fillMaxWidth().height(264.dp)) {
-                Image(
-                    painter = painterResource(id = recipe.imageRes),
+                PangoraPhoto(
+                    photoUrl = recipe.photoUrl,
+                    imageRes = recipe.imageRes,
                     contentDescription = recipe.title,
                     modifier = Modifier.fillMaxSize(),
                     contentScale = ContentScale.Crop
@@ -157,7 +159,7 @@ fun RecipeDetailScreen(
                             }
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(recipe.author.name, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = Neutral900)
-                                Text("${recipe.author.handle} · ${recipe.author.recipeCount} resep", style = MaterialTheme.typography.labelSmall, color = Neutral500)
+                                Text(recipe.author.handle.ifBlank { "Kreator Pangora" }, style = MaterialTheme.typography.labelSmall, color = Neutral500)
                             }
                             Text("Profil", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), color = Primary700)
                         }
@@ -185,7 +187,7 @@ fun RecipeDetailScreen(
                                 ) {
                                     PangoraIcon(PangoraIcons.CircleCheck, contentDescription = null, tint = Primary600, size = 18.dp)
                                     Text(ing.name, style = MaterialTheme.typography.bodyMedium, color = Neutral900, modifier = Modifier.weight(1f))
-                                    Text(ing.amount, style = MaterialTheme.typography.bodySmall, color = Neutral500)
+                                    Text(scaleAmount(ing.amount, portions, recipe.portions), style = MaterialTheme.typography.bodySmall, color = Neutral500)
                                 }
                             }
                         }
@@ -234,10 +236,25 @@ fun RecipeDetailScreen(
                     .navigationBarsPadding()
                     .padding(horizontal = PangoraSpace.Lg, vertical = PangoraSpace.Sm)
             ) {
-                PangoraPrimaryButton(text = "Mulai Masak", onClick = onStartCookingClick)
+                PangoraPrimaryButton(text = "Mulai Masak", enabled = recipe.steps.isNotEmpty(), onClick = onStartCookingClick)
             }
         }
     }
+}
+
+/** Menyesuaikan angka di awal takaran dengan jumlah porsi, misalnya "2 butir" untuk 2 porsi menjadi "4 butir" untuk 4. */
+private fun scaleAmount(amount: String, portions: Int, basePortions: Int): String {
+    if (portions == basePortions || basePortions <= 0) return amount
+    val match = Regex("^(\\d+)(?:/(\\d+)|[.,](\\d+))?(?![\\d–-])").find(amount) ?: return amount
+    val (whole, denominator, decimals) = match.destructured
+    val base = when {
+        denominator.isNotEmpty() -> whole.toDouble() / (denominator.toDouble().takeIf { it > 0 } ?: return amount)
+        decimals.isNotEmpty() -> "$whole.$decimals".toDouble()
+        else -> whole.toDouble()
+    }
+    val scaled = Math.round(base * portions / basePortions * 100) / 100.0
+    val label = if (scaled % 1.0 == 0.0) scaled.toLong().toString() else scaled.toString().replace('.', ',')
+    return label + amount.removeRange(match.range)
 }
 
 @Composable

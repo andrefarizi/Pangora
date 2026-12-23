@@ -1,5 +1,9 @@
 package com.pangora.app.roles.user.scan
 
+import com.pangora.app.core.designsystem.components.PangoraPhoto
+import androidx.compose.runtime.saveable.rememberSaveable
+import android.media.ToneGenerator
+import android.media.AudioManager
 import android.app.Activity
 import android.view.WindowManager
 import androidx.compose.foundation.Image
@@ -119,14 +123,14 @@ fun CookingOverviewScreen(
                         }
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(step.instruction, style = MaterialTheme.typography.bodyMedium, color = Neutral900)
-                            PangoraBadge("${step.timerLabel} · ${step.durationSeconds / 60} mnt", BadgeTone.Green)
+                            if (step.durationSeconds > 0) PangoraBadge("${step.timerLabel} · ${step.durationSeconds / 60} mnt", BadgeTone.Green)
                         }
                     }
                 }
             }
         }
         Box(modifier = Modifier.padding(PangoraSpace.Lg)) {
-            PangoraPrimaryButton(text = "Masuk Mode Masak", onClick = onEnterCookingMode)
+            PangoraPrimaryButton(text = "Masuk Mode Masak", enabled = recipe.steps.isNotEmpty(), onClick = onEnterCookingMode)
         }
     }
 }
@@ -160,17 +164,24 @@ fun CookingModeScreen(
         }
     }
 
-    val stepPhotoRes = when (step.number) {
-        1 -> R.drawable.img_cooking_step_1
-        2 -> R.drawable.img_cooking_step_2
-        3 -> R.drawable.img_cooking_step_3
-        else -> R.drawable.img_cooking_step_4
-    }
+    // Foto per langkah baru tersedia untuk Tumis Bayam Tempe; resep lain memakai foto masakannya sendiri.
+    val stepPhotoRes = if (recipe.title.startsWith("Tumis Bayam Tempe")) {
+        when (step.number) {
+            1 -> R.drawable.img_cooking_step_1
+            2 -> R.drawable.img_cooking_step_2
+            3 -> R.drawable.img_cooking_step_3
+            else -> R.drawable.img_cooking_step_4
+        }
+    } else recipe.imageRes
 
     LaunchedEffect(timerRunning, remainingSeconds) {
         if (timerRunning && remainingSeconds > 0) {
             delay(1000)
             remainingSeconds -= 1
+            if (remainingSeconds == 0) {
+                timerRunning = false
+                if (soundOn) playTimerAlarm()
+            }
         }
     }
 
@@ -210,7 +221,7 @@ fun CookingModeScreen(
             )
             PangoraCircleIconButton(
                 icon = PangoraIcons.Volume2,
-                contentDescription = "Suara panduan",
+                contentDescription = if (soundOn) "Matikan suara timer" else "Nyalakan suara timer",
                 iconTint = if (soundOn) Primary600 else Neutral500,
                 onClick = { soundOn = !soundOn },
                 size = 40.dp
@@ -283,12 +294,11 @@ fun CookingModeScreen(
 
             // Prep chips with Figma illustrations
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PrepChip(R.drawable.img_ilustrasi_tempe, step.prepSummary)
-                PrepChip(R.drawable.img_ilustrasi_api, "Api sedang")
+                if (step.prepSummary.isNotBlank()) PrepChip(R.drawable.img_ilustrasi_koki, step.prepSummary)
             }
 
             // Dark #1B2A21 timer card matching Figma 8.9b
-            Surface(
+            if (step.durationSeconds > 0) Surface(
                 shape = PangoraRadius.ShapeXl,
                 color = Color(0xFF1B2A21),
                 modifier = Modifier.fillMaxWidth()
@@ -308,7 +318,7 @@ fun CookingModeScreen(
                         ) {
                             PangoraIcon(PangoraIcons.Timer, contentDescription = null, tint = Primary400, size = 18.dp)
                             Text(
-                                text = step.timerLabel,
+                                text = if (remainingSeconds == 0) "Waktu habis!" else step.timerLabel,
                                 style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                                 color = Primary400
                             )
@@ -347,7 +357,10 @@ fun CookingModeScreen(
                                 PangoraIcon(PangoraIcons.RotateCcw, contentDescription = "Ulangi timer", tint = Neutral0, size = 20.dp)
                             }
                             IconButton(
-                                onClick = { timerRunning = !timerRunning },
+                                onClick = {
+                                    if (remainingSeconds == 0) remainingSeconds = step.durationSeconds
+                                    timerRunning = !timerRunning
+                                },
                                 modifier = Modifier
                                     .size(46.dp)
                                     .clip(CircleShape)
@@ -419,6 +432,19 @@ fun CookingModeScreen(
     }
 }
 
+/** Nada pendek saat timer selesai, memakai volume alarm supaya terdengar dari dapur. */
+private suspend fun playTimerAlarm() {
+    val tone = runCatching { ToneGenerator(AudioManager.STREAM_ALARM, 90) }.getOrNull() ?: return
+    try {
+        repeat(3) {
+            tone.startTone(ToneGenerator.TONE_PROP_BEEP2, 400)
+            delay(700)
+        }
+    } finally {
+        tone.release()
+    }
+}
+
 @Composable
 private fun PrepChip(imageRes: Int, label: String) {
     Surface(
@@ -451,11 +477,12 @@ private fun PrepChip(imageRes: Int, label: String) {
 fun CookingCompleteScreen(
     recipe: RecipeItem,
     onLogExpenseClick: () -> Unit,
-    onSendRecookClick: () -> Unit,
+    onSendRecookClick: (rating: Int) -> Unit,
+    onCookAgainClick: () -> Unit,
     onBackHomeClick: () -> Unit
 ) {
     var recordExpense by remember { mutableStateOf(true) }
-    var rating by remember { mutableIntStateOf(5) }
+    var rating by rememberSaveable { mutableIntStateOf(0) }
 
     Column(
         modifier = Modifier
@@ -488,8 +515,9 @@ fun CookingCompleteScreen(
             Spacer(Modifier.height(PangoraSpace.Sm))
             // Circular dish photo with floating party illustration
             Box(modifier = Modifier.size(154.dp)) {
-                Image(
-                    painter = painterResource(id = recipe.imageRes),
+                PangoraPhoto(
+                    photoUrl = recipe.photoUrl,
+                    imageRes = recipe.imageRes,
                     contentDescription = recipe.title,
                     modifier = Modifier
                         .size(144.dp)
@@ -583,7 +611,7 @@ fun CookingCompleteScreen(
                                 color = Neutral900
                             )
                             Text(
-                                text = "Otomatis masuk catatan hari ini",
+                                text = "Kamu bisa cek nominalnya sebelum disimpan",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = Neutral500
                             )
@@ -627,7 +655,7 @@ fun CookingCompleteScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(PangoraRadius.ShapeXl)
-                    .clickable(onClick = onSendRecookClick),
+                    .clickable { onSendRecookClick(rating) },
                 shape = PangoraRadius.ShapeXl,
                 color = Primary50
             ) {
@@ -672,7 +700,7 @@ fun CookingCompleteScreen(
         ) {
             PangoraOutlinedButton(
                 text = "Masak Lagi",
-                onClick = onBackHomeClick,
+                onClick = onCookAgainClick,
                 modifier = Modifier.weight(1f)
             )
             PangoraPrimaryButton(
