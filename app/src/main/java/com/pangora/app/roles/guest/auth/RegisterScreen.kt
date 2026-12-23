@@ -1,5 +1,7 @@
 package com.pangora.app.roles.guest.auth
 
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.pangora.app.core.util.isValidEmail
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -43,14 +45,15 @@ import com.pangora.app.core.designsystem.theme.Primary700
 @Composable
 fun RegisterScreen(
     onBackClick: () -> Unit,
-    onRegisterSuccess: (String, String) -> Unit,
+    isBusy: Boolean,
     onLoginClick: () -> Unit,
-    onRegisterSubmit: ((name: String, email: String, password: String) -> Unit)? = null
+    onRegisterSubmit: (name: String, email: String, password: String) -> Unit
 ) {
-    var name by remember { mutableStateOf("Raka Pratama") }
-    var email by remember { mutableStateOf("raka@email.com") }
-    var password by remember { mutableStateOf("pangora123") }
-    var agreed by remember { mutableStateOf(true) }
+    var name by rememberSaveable { mutableStateOf("") }
+    var email by rememberSaveable { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    val emailError = email.isNotBlank() && !isValidEmail(email)
+    var agreed by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
@@ -97,6 +100,8 @@ fun RegisterScreen(
             label = "Email",
             placeholder = "contoh@email.com",
             leadingIcon = PangoraIcons.Mail,
+            isError = emailError,
+            helperText = if (emailError) "Format email belum benar" else null,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email)
         )
         Spacer(Modifier.height(PangoraSpace.Md))
@@ -119,12 +124,9 @@ fun RegisterScreen(
         Spacer(Modifier.height(PangoraSpace.Xl))
 
         PangoraPrimaryButton(
-            text = "Daftar",
-            enabled = name.isNotBlank() && email.isNotBlank() && password.length >= 8 && agreed,
-            onClick = {
-                if (onRegisterSubmit != null) onRegisterSubmit(name.trim(), email.trim(), password)
-                else onRegisterSuccess(name.trim(), email.trim())
-            }
+            text = if (isBusy) "Membuat akun…" else "Daftar",
+            enabled = name.trim().length >= 2 && isValidEmail(email) && password.length >= 8 && agreed && !isBusy,
+            onClick = { onRegisterSubmit(name.trim(), email.trim(), password) }
         )
 
         Spacer(Modifier.weight(1f))

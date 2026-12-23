@@ -34,17 +34,19 @@ import com.pangora.app.core.designsystem.theme.PangoraSpace
 import com.pangora.app.core.designsystem.theme.Primary700
 import kotlinx.coroutines.delay
 
+private const val RESEND_DELAY_SECONDS = 42
+
 /** Figma 2.2 Verifikasi Kode */
 @Composable
 fun VerifyOtpScreen(
     email: String,
     onBackClick: () -> Unit,
-    onVerified: () -> Unit,
-    onResendClick: () -> Unit,
-    onVerifyCode: ((String) -> Unit)? = null
+    isBusy: Boolean,
+    onResendClick: (onSent: () -> Unit) -> Unit,
+    onVerifyCode: (String) -> Unit
 ) {
-    var code by remember { mutableStateOf("4829") }
-    var secondsLeft by remember { mutableIntStateOf(42) }
+    var code by remember { mutableStateOf("") }
+    var secondsLeft by remember { mutableIntStateOf(RESEND_DELAY_SECONDS) }
 
     LaunchedEffect(secondsLeft) {
         if (secondsLeft > 0) {
@@ -106,20 +108,19 @@ fun VerifyOtpScreen(
                 modifier = Modifier
                     .align(Alignment.CenterHorizontally)
                     .clickable {
-                        secondsLeft = 42
-                        onResendClick()
+                        onResendClick {
+                            code = ""
+                            secondsLeft = RESEND_DELAY_SECONDS
+                        }
                     }
             )
         }
 
         Spacer(Modifier.height(PangoraSpace.Xl))
         PangoraPrimaryButton(
-            text = "Verifikasi",
-            enabled = code.length == 4,
-            onClick = {
-                if (onVerifyCode != null) onVerifyCode(code)
-                else onVerified()
-            }
+            text = if (isBusy) "Memeriksa…" else "Verifikasi",
+            enabled = code.length == 4 && !isBusy,
+            onClick = { onVerifyCode(code) }
         )
     }
 }

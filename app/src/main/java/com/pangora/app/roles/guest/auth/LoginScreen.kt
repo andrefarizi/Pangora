@@ -1,5 +1,7 @@
 package com.pangora.app.roles.guest.auth
 
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.pangora.app.core.util.isValidEmail
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -42,13 +44,14 @@ import com.pangora.app.core.designsystem.theme.Primary700
 @Composable
 fun LoginScreen(
     onBackClick: () -> Unit,
-    onLoginSuccess: () -> Unit,
     onForgotPasswordClick: () -> Unit,
     onRegisterClick: () -> Unit,
-    onLoginSubmit: ((email: String, password: String) -> Unit)? = null
+    isBusy: Boolean,
+    onLoginSubmit: (email: String, password: String) -> Unit
 ) {
-    var email by remember { mutableStateOf("raka@email.com") }
-    var password by remember { mutableStateOf("pangora123") }
+    var email by rememberSaveable { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    val emailError = email.isNotBlank() && !isValidEmail(email)
 
     Column(
         modifier = Modifier
@@ -87,6 +90,8 @@ fun LoginScreen(
             label = "Email",
             placeholder = "contoh@email.com",
             leadingIcon = PangoraIcons.Mail,
+            isError = emailError,
+            helperText = if (emailError) "Format email belum benar" else null,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email)
         )
         Spacer(Modifier.height(PangoraSpace.Md))
@@ -113,12 +118,9 @@ fun LoginScreen(
         Spacer(Modifier.height(PangoraSpace.Xl))
 
         PangoraPrimaryButton(
-            text = "Masuk",
-            enabled = email.isNotBlank() && password.isNotBlank(),
-            onClick = {
-                if (onLoginSubmit != null) onLoginSubmit(email.trim(), password)
-                else onLoginSuccess()
-            }
+            text = if (isBusy) "Memeriksa…" else "Masuk",
+            enabled = isValidEmail(email) && password.isNotBlank() && !isBusy,
+            onClick = { onLoginSubmit(email.trim(), password) }
         )
 
         Spacer(Modifier.weight(1f))

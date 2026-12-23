@@ -1,5 +1,11 @@
 package com.pangora.app.roles.guest.auth
 
+import com.pangora.app.core.designsystem.components.PangoraOutlinedButton
+import com.pangora.app.core.designsystem.components.PangoraOtpInput
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.pangora.app.core.util.isValidEmail
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -34,11 +40,16 @@ import com.pangora.app.core.designsystem.theme.PangoraSpace
 /** Figma 2.4 Lupa Kata Sandi */
 @Composable
 fun ForgotPasswordScreen(
+    isBusy: Boolean,
     onBackClick: () -> Unit,
-    onSendResetLink: (String) -> Unit
+    onRequestCode: (email: String, onSent: () -> Unit) -> Unit,
+    onResetPassword: (email: String, code: String, newPassword: String) -> Unit
 ) {
-    var email by remember { mutableStateOf("raka@email.com") }
-    var linkSent by remember { mutableStateOf(false) }
+    var email by rememberSaveable { mutableStateOf("") }
+    var codeSent by rememberSaveable { mutableStateOf(false) }
+    var code by rememberSaveable { mutableStateOf("") }
+    var newPassword by remember { mutableStateOf("") }
+    val emailError = email.isNotBlank() && !isValidEmail(email)
 
     Column(
         modifier = Modifier
@@ -47,6 +58,7 @@ fun ForgotPasswordScreen(
             .statusBarsPadding()
             .navigationBarsPadding()
             .imePadding()
+            .verticalScroll(rememberScrollState())
             .padding(horizontal = PangoraSpace.Lg)
     ) {
         Spacer(Modifier.height(PangoraSpace.Sm))
@@ -64,7 +76,7 @@ fun ForgotPasswordScreen(
         )
         Spacer(Modifier.height(6.dp))
         Text(
-            text = "Masukkan email akunmu. Kami kirim link untuk membuat kata sandi baru.",
+            text = "Masukkan email akunmu. Kami kirim kode untuk membuat kata sandi baru.",
             style = MaterialTheme.typography.bodyMedium,
             color = Neutral500
         )
@@ -74,30 +86,53 @@ fun ForgotPasswordScreen(
             value = email,
             onValueChange = {
                 email = it
-                linkSent = false
+                codeSent = false
             },
             label = "Email",
             placeholder = "contoh@email.com",
             leadingIcon = PangoraIcons.Mail,
+            isError = emailError,
+            helperText = if (emailError) "Format email belum benar" else null,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email)
         )
         Spacer(Modifier.height(PangoraSpace.Lg))
 
-        if (linkSent) {
+        if (codeSent) {
             PangoraInfoBanner(
-                text = "Link reset kata sandi telah dikirim ke $email. Cek kotak masuk atau folder spam kamu.",
+                text = "Kalau $email terdaftar, kode 4 digit sudah dikirim ke sana. Cek juga folder spam.",
                 tone = BannerTone.Success
             )
             Spacer(Modifier.height(PangoraSpace.Lg))
+            PangoraOtpInput(code = code, onCodeChange = { code = it }, length = 4)
+            Spacer(Modifier.height(PangoraSpace.Lg))
+            PangoraTextField(
+                value = newPassword,
+                onValueChange = { newPassword = it },
+                label = "Kata sandi baru",
+                placeholder = "Minimal 8 karakter",
+                leadingIcon = PangoraIcons.Lock,
+                isPassword = true,
+                helperText = "Minimal 8 karakter"
+            )
+            Spacer(Modifier.height(PangoraSpace.Lg))
+            PangoraPrimaryButton(
+                text = if (isBusy) "Menyimpan…" else "Simpan Kata Sandi Baru",
+                enabled = code.length == 4 && newPassword.length >= 8 && !isBusy,
+                onClick = { onResetPassword(email.trim(), code, newPassword) }
+            )
+            Spacer(Modifier.height(PangoraSpace.Xs))
+            PangoraOutlinedButton(
+                text = "Kirim Ulang Kode",
+                enabled = !isBusy,
+                onClick = { onRequestCode(email.trim()) { code = "" } }
+            )
+        } else {
+            PangoraPrimaryButton(
+                text = if (isBusy) "Mengirim…" else "Kirim Kode Reset",
+                enabled = isValidEmail(email) && !isBusy,
+                onClick = { onRequestCode(email.trim()) { codeSent = true } }
+            )
         }
-
-        PangoraPrimaryButton(
-            text = if (linkSent) "Kirim Ulang Link" else "Kirim Link Reset",
-            enabled = email.isNotBlank(),
-            onClick = {
-                linkSent = true
-                onSendResetLink(email.trim())
-            }
-        )
+        Spacer(Modifier.height(PangoraSpace.Lg))
     }
 }
