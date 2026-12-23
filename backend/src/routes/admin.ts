@@ -540,21 +540,27 @@ router.get(
 );
 
 const ingSchema = z.object({
-  name: z.string().min(1),
+  name: z.string().trim().min(2).max(80),
   category: z.enum(['SAYUR', 'LAUK', 'BUMBU', 'POKOK', 'BUAH']),
-  defaultUnit: z.string().default('100g'),
-  avgPriceIdr: z.number().int().min(100),
-  caloriesPer100g: z.number().int().min(0),
-  proteinPer100g: z.number().min(0),
-  carbsPer100g: z.number().min(0).default(0),
-  fatPer100g: z.number().min(0).default(0),
-  tkpiCode: z.string().optional(),
+  defaultUnit: z.string().trim().min(1).max(30).default('100g'),
+  avgPriceIdr: z.number().int().min(100).max(1000000),
+  caloriesPer100g: z.number().int().min(0).max(900),
+  proteinPer100g: z.number().min(0).max(100),
+  carbsPer100g: z.number().min(0).max(100).default(0),
+  fatPer100g: z.number().min(0).max(100).default(0),
+  tkpiCode: z.string().trim().max(30).optional(),
 });
+
+async function assertIngredientNameFree(name: string, exceptId?: string) {
+  const same = await query('SELECT 1 FROM ingredients WHERE LOWER(name) = LOWER($1) AND ($2::uuid IS NULL OR id <> $2)', [name, exceptId ?? null]);
+  if (same.rowCount) throw new HttpError(409, `Bahan "${name}" sudah ada di daftar.`);
+}
 
 router.post(
   '/ingredients',
   asyncHandler(async (req, res) => {
     const body = ingSchema.parse(req.body);
+    await assertIngredientNameFree(body.name);
     const inserted = await query(
       `INSERT INTO ingredients (name, category, default_unit, avg_price_idr, calories_per_100g, protein_per_100g, carbs_per_100g, fat_per_100g, tkpi_code)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *`,
@@ -575,7 +581,16 @@ router.post(
 router.patch(
   '/ingredients/:id',
   asyncHandler(async (req, res) => {
-    const body = ingSchema.partial().parse(req.body);
+    // Nilai bawaan dilepas supaya kolom yang tidak dikirim tidak ikut tertimpa.
+    const body = ingSchema
+      .extend({
+        defaultUnit: ingSchema.shape.defaultUnit.removeDefault(),
+        carbsPer100g: ingSchema.shape.carbsPer100g.removeDefault(),
+        fatPer100g: ingSchema.shape.fatPer100g.removeDefault(),
+      })
+      .partial()
+      .parse(req.body);
+    if (body.name) await assertIngredientNameFree(body.name, req.params.id);
     const updated = await query(
       `UPDATE ingredients SET
          name = COALESCE($1, name),
@@ -583,11 +598,21 @@ router.patch(
          default_unit = COALESCE($3, default_unit),
          avg_price_idr = COALESCE($4, avg_price_idr),
          calories_per_100g = COALESCE($5, calories_per_100g),
-         protein_per_100g = COALESCE($6, protein_per_100g)
-       WHERE id = $7 RETURNING *`,
-      [body.name ?? null, body.category ?? null, body.defaultUnit ?? null, body.avgPriceIdr ?? null, body.caloriesPer100g ?? null, body.proteinPer100g ?? null, req.params.id]
+         protein_per_100g = COALESCE($6, protein_per_100g),
+         carbs_per_100g = COALESCE($7, carbs_per_100g),
+         fat_per_100g = COALESCE($8, fat_per_100g)
+       WHERE id = $9 RETURNING *`,
+      [body.name ?? null, body.category ?? null, body.defaultUnit ?? null, body.avgPriceIdr ?? null, body.caloriesPer100g ?? null, body.proteinPer100g ?? null, body.carbsPer100g ?? null, body.fatPer100g ?? null, req.params.id]
     );
     if (updated.rowCount === 0) throw new HttpError(404, 'Bahan tidak ditemukan.');
+    await logAdminAudit({
+      adminId: req.user!.sub,
+      adminName: req.user!.name,
+      action: 'UPDATE_INGREDIENT',
+      entityType: 'INGREDIENT',
+      entityId: req.params.id,
+      details: { name: updated.rows[0].name, ...body },
+    });
     res.json({ ingredient: updated.rows[0] });
   })
 );
@@ -595,7 +620,16 @@ router.patch(
 router.delete(
   '/ingredients/:id',
   asyncHandler(async (req, res) => {
-    await query('DELETE FROM ingredients WHERE id = $1', [req.params.id]);
+    const removed = await query('DELETE FROM ingredients WHERE id = $1 RETURNING name', [req.params.id]);
+    if (removed.rowCount === 0) throw new HttpError(404, 'Bahan tidak ditemukan.');
+    await logAdminAudit({
+      adminId: req.user!.sub,
+      adminName: req.user!.name,
+      action: 'DELETE_INGREDIENT',
+      entityType: 'INGREDIENT',
+      entityId: req.params.id,
+      details: { name: removed.rows[0].name },
+    });
     res.json({ message: 'Bahan dihapus.' });
   })
 );
