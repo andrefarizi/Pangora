@@ -47,6 +47,9 @@ data class LoginRequestDto(val email: String, val password: String)
 data class ForgotPasswordRequestDto(val email: String)
 
 @Serializable
+data class ResetPasswordRequestDto(val email: String, val code: String, val newPassword: String)
+
+@Serializable
 data class LocationDto(
     val id: String? = null,
     val title: String = "",
@@ -71,24 +74,35 @@ data class BudgetConfigDto(
 )
 
 @Serializable
+data class ReminderDto(
+    val id: String = "",
+    val title: String = "",
+    val subtitle: String = "",
+    val time: String = "",
+    val enabled: Boolean = false
+)
+
+@Serializable
 data class FullProfileDto(
     val id: String = "",
-    val name: String = "Raka Pratama",
+    val name: String = "",
     val email: String = "",
     val phone: String = "",
     val handle: String = "",
+    val bio: String = "",
     val role: String = "USER",
     val isCreator: Boolean = false,
     val onboardingCompleted: Boolean = false,
     val streakDays: Int = 0,
     val badgeCount: Int = 0,
-    val monthlySaved: Int = 64_000,
+    val monthlySaved: Int = 0,
     val profileType: String = "ANAK_KOS",
     val livingPlace: String = "Kos / asrama",
     val dietaryPreferences: List<String> = emptyList(),
     val allergies: List<String> = emptyList(),
     val spiceLevel: String = "Sedang",
     val remindersMasterEnabled: Boolean = true,
+    val reminderSchedule: List<ReminderDto> = emptyList(),
     val activeLocation: LocationDto = LocationDto(),
     val locations: List<LocationDto> = emptyList(),
     val budget: BudgetConfigDto = BudgetConfigDto()
@@ -109,7 +123,8 @@ data class UpdatePreferencesRequestDto(
     val restrictions: List<String>? = null,
     val allergies: List<String>? = null,
     val spiceLevel: String? = null,
-    val remindersMasterEnabled: Boolean? = null
+    val remindersMasterEnabled: Boolean? = null,
+    val reminderSchedule: List<ReminderDto>? = null
 )
 
 @Serializable
@@ -139,7 +154,8 @@ data class OnboardingRequestDto(
     val addressLabel: String,
     val addressDetail: String,
     val latitude: Double,
-    val longitude: Double
+    val longitude: Double,
+    val reminderSchedule: List<ReminderDto> = emptyList()
 )
 
 @Serializable
@@ -164,7 +180,8 @@ data class MenuDto(
     val badgeLabel: String = "Hemat",
     val isHemat: Boolean = false,
     val drawableKey: String = "img_menu_nasi_ayam_bakar_kangkung",
-    val tags: List<String> = emptyList()
+    val tags: List<String> = emptyList(),
+    val linkedRecipeId: String? = null
 )
 
 @Serializable
@@ -188,7 +205,8 @@ data class WarungDto(
     val longitude: Double = 98.6565,
     val mapXFraction: Float = 0.5f,
     val mapYFraction: Float = 0.5f,
-    val menuIds: List<String> = emptyList()
+    val menuIds: List<String> = emptyList(),
+    val hours: List<List<String>> = emptyList()
 )
 
 @Serializable
@@ -246,7 +264,12 @@ data class ReviewDto(
 data class ReviewsResponseDto(val reviews: List<ReviewDto> = emptyList())
 
 @Serializable
-data class CreateReviewRequestDto(val rating: Int, val comment: String, val tags: List<String> = emptyList())
+data class CreateReviewRequestDto(
+    val rating: Int,
+    val comment: String,
+    val tags: List<String> = emptyList(),
+    val photoUrl: String? = null
+)
 
 @Serializable
 data class ExpenseDto(
@@ -257,12 +280,14 @@ data class ExpenseDto(
     val mode: String = "BELI_JADI",
     val dateLabel: String = "Hari ini",
     val timeLabel: String = "",
-    val calories: Int = 420,
-    val proteinG: Int = 20,
-    val carbsG: Int = 48,
-    val fatG: Int = 12,
+    val calories: Int = 0,
+    val proteinG: Int = 0,
+    val carbsG: Int = 0,
+    val fatG: Int = 0,
     val note: String = "",
-    val drawableKey: String = "img_menu_nasi_ayam_bakar_kangkung"
+    val drawableKey: String = "img_menu_nasi_ayam_bakar_kangkung",
+    val spentDate: String = "",
+    val isPending: Boolean = false
 )
 
 @Serializable
@@ -271,7 +296,19 @@ data class CreateExpenseRequestDto(
     val amount: Int,
     val mealSlot: String,
     val mode: String,
-    val note: String = ""
+    val note: String = "",
+    val drawableKey: String = "",
+    val id: String? = null,
+    val spentDate: String? = null
+)
+
+@Serializable
+data class UpdateExpenseRequestDto(
+    val title: String,
+    val amount: Int,
+    val mealSlot: String,
+    val mode: String,
+    val note: String
 )
 
 @Serializable
@@ -303,7 +340,7 @@ data class DetectedIngredientDto(
 
 @Serializable
 data class ScanDetectResponseDto(
-    val source: String = "fallback",
+    val source: String = "unavailable",
     val ingredients: List<DetectedIngredientDto> = emptyList()
 )
 
@@ -392,7 +429,11 @@ data class RecipeDto(
     val savesCount: Int = 0,
     val drawableKey: String = "img_menu_tumis_bayam_tempe_telur",
     val ingredients: List<RecipeIngredientDto> = emptyList(),
-    val steps: List<RecipeStepDto> = emptyList()
+    val steps: List<RecipeStepDto> = emptyList(),
+    val category: String = "",
+    val timeAgo: String = "",
+    val coverPhotoUrl: String? = null,
+    val isPublic: Boolean = true
 )
 
 @Serializable
@@ -428,7 +469,9 @@ data class CreateRecipeRequestDto(
     val estimatedCostPerServing: Int = 6_500,
     val isPublic: Boolean = true,
     val ingredients: List<CreateRecipeIngredientDto> = emptyList(),
-    val steps: List<CreateRecipeStepDto> = emptyList()
+    val steps: List<CreateRecipeStepDto> = emptyList(),
+    val coverPhotoUrl: String? = null,
+    val drawableKey: String? = null
 )
 
 @Serializable
@@ -448,7 +491,7 @@ data class CommentDto(
 data class CommentsResponseDto(val comments: List<CommentDto> = emptyList())
 
 @Serializable
-data class CreateCommentRequestDto(val recipeId: String, val body: String)
+data class CreateCommentRequestDto(val recipeId: String, val body: String, val parentCommentId: String? = null)
 
 @Serializable
 data class CommentSingleResponseDto(val comment: CommentDto)
@@ -463,7 +506,8 @@ data class ToggleFavoriteResponseDto(val isFavorite: Boolean)
 data class FavoritesResponseDto(
     val menuIds: List<String> = emptyList(),
     val recipeIds: List<String> = emptyList(),
-    val warungIds: List<String> = emptyList()
+    val warungIds: List<String> = emptyList(),
+    val creatorIds: List<String> = emptyList()
 )
 
 @Serializable
@@ -485,7 +529,8 @@ data class MealPlanDayDto(
     val fullDateLabel: String,
     val breakfast: PlannedMealDto? = null,
     val lunch: PlannedMealDto? = null,
-    val dinner: PlannedMealDto? = null
+    val dinner: PlannedMealDto? = null,
+    val date: String = ""
 )
 
 @Serializable
@@ -516,9 +561,13 @@ data class MealPlanResponseDto(val mealPlan: MealPlanDto? = null)
 data class GenerateMealPlanRequestDto(
     val daysCount: Int = 7,
     val usePantry: Boolean = true,
-    val pantryItems: List<String> = listOf("Telur", "Tempe", "Bayam"),
-    val avoidRepeats: Boolean = true
+    val pantryItems: List<String> = emptyList(),
+    val avoidRepeats: Boolean = true,
+    val preview: Boolean = false
 )
+
+@Serializable
+data class AssignMealSlotRequestDto(val date: String, val mealSlot: String, val menuId: String)
 
 @Serializable
 data class ToggleShoppingRequestDto(val isChecked: Boolean)
@@ -531,7 +580,8 @@ data class NotificationDto(
     val title: String,
     val body: String,
     val timeLabel: String = "",
-    val isUnread: Boolean = false
+    val isUnread: Boolean = false,
+    val refId: String? = null
 )
 
 @Serializable
@@ -549,4 +599,99 @@ data class ReportRequestDto(
 )
 
 @Serializable
-data class RecookRequestDto(val caption: String = "", val rating: Int = 5)
+data class RecookRequestDto(val caption: String = "", val rating: Int = 5, val photoUrl: String)
+
+@Serializable
+data class UploadResponseDto(val url: String)
+
+@Serializable
+data class SendMessageRequestDto(val recipientId: String, val body: String)
+
+@Serializable
+data class FollowResponseDto(val following: Boolean = false)
+
+@Serializable
+data class CreatorDto(
+    val id: String,
+    val name: String = "",
+    val handle: String? = null,
+    val initials: String = "",
+    val bio: String? = null,
+    val joinedYear: String = "",
+    val recipeCount: Int = 0,
+    val followerCountLabel: String = "0",
+    val recookCount: Int = 0,
+    val isFollowed: Boolean = false
+)
+
+@Serializable
+data class CreatorResponseDto(val creator: CreatorDto)
+
+@Serializable
+data class CollectionDto(
+    val id: String,
+    val name: String,
+    val colorHex: String = "#D6F2E9",
+    val drawableKey: String? = null,
+    val recipeCount: Int = 0,
+    val recipeIds: List<String> = emptyList()
+)
+
+@Serializable
+data class CollectionsResponseDto(val collections: List<CollectionDto> = emptyList())
+
+@Serializable
+data class CreatorKpisDto(
+    val totalRecipes: Int = 0,
+    val publishedRecipes: Int = 0,
+    val inReviewRecipes: Int = 0,
+    val totalViews: Int = 0,
+    val totalSaves: Int = 0,
+    val totalRecooks: Int = 0,
+    val followers: Int = 0
+)
+
+@Serializable
+data class CreatorActivityDto(
+    val id: String,
+    val title: String = "",
+    val description: String = "",
+    val timeAgo: String = "",
+    val isUnread: Boolean = false,
+    val isRecook: Boolean = false
+)
+
+@Serializable
+data class CreatorDashboardDto(
+    val kpis: CreatorKpisDto = CreatorKpisDto(),
+    val recipes: List<RecipeDto> = emptyList(),
+    val activities: List<CreatorActivityDto> = emptyList()
+)
+
+@Serializable
+data class ChallengeDto(
+    val title: String = "",
+    val description: String = "",
+    val targetDays: Int = 7,
+    val budgetCapIdr: Int = 0,
+    val daysDone: Int = 0,
+    val spentIdr: Int = 0
+)
+
+@Serializable
+data class BadgeDto(
+    val id: String,
+    val title: String = "",
+    val description: String = "",
+    val unlocked: Boolean = false,
+    val progressLabel: String = "",
+    val drawableKey: String? = null
+)
+
+@Serializable
+data class AchievementsDto(
+    val streakDays: Int = 0,
+    val loggedDates: List<String> = emptyList(),
+    val activeChallenge: ChallengeDto? = null,
+    val badges: List<BadgeDto> = emptyList()
+)

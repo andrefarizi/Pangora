@@ -1,5 +1,6 @@
 package com.pangora.app.data.remote
 
+import okhttp3.ResponseBody
 import com.pangora.app.data.remote.dto.*
 import okhttp3.MultipartBody
 import retrofit2.http.*
@@ -20,6 +21,9 @@ interface PangoraApiService {
 
     @POST("auth/forgot-password")
     suspend fun forgotPassword(@Body body: ForgotPasswordRequestDto): AuthResponseDto
+
+    @POST("auth/reset-password")
+    suspend fun resetPassword(@Body body: ResetPasswordRequestDto): ApiMessageDto
 
     @POST("auth/logout")
     suspend fun logout(): ApiMessageDto
@@ -83,6 +87,9 @@ interface PangoraApiService {
     @POST("expenses")
     suspend fun createExpense(@Body body: CreateExpenseRequestDto): ExpenseResponseDto
 
+    @PATCH("expenses/{id}")
+    suspend fun updateExpense(@Path("id") id: String, @Body body: UpdateExpenseRequestDto): ExpenseResponseDto
+
     @DELETE("expenses/{id}")
     suspend fun deleteExpense(@Path("id") id: String): ApiMessageDto
 
@@ -98,11 +105,33 @@ interface PangoraApiService {
     @POST("creator/activate")
     suspend fun activateCreator(): ApiMessageDto
 
+    @GET("creator/dashboard")
+    suspend fun getCreatorDashboard(): CreatorDashboardDto
+
+    @GET("creators/{id}")
+    suspend fun getCreator(@Path("id") creatorId: String): CreatorResponseDto
+
+    @POST("messages")
+    suspend fun sendMessage(@Body body: SendMessageRequestDto): ResponseBody
+
+    @GET("collections")
+    suspend fun getCollections(): CollectionsResponseDto
+
+    @Multipart
+    @POST("uploads/image")
+    suspend fun uploadImage(@Part file: MultipartBody.Part): UploadResponseDto
+
+    @GET("recipes/{id}")
+    suspend fun getRecipe(@Path("id") recipeId: String): RecipeSingleResponseDto
+
     @GET("recipes/feed")
     suspend fun getRecipesFeed(): RecipeFeedResponseDto
 
     @POST("recipes")
     suspend fun createRecipeDraft(@Body body: CreateRecipeRequestDto): RecipeSingleResponseDto
+
+    @PATCH("recipes/{id}")
+    suspend fun updateRecipeDraft(@Path("id") recipeId: String, @Body body: CreateRecipeRequestDto): RecipeSingleResponseDto
 
     @POST("recipes/{id}/submit")
     suspend fun submitRecipeForReview(@Path("id") recipeId: String): ApiMessageDto
@@ -121,7 +150,7 @@ interface PangoraApiService {
     suspend fun submitRecook(@Path("id") recipeId: String, @Body body: RecookRequestDto): ApiMessageDto
 
     @POST("users/{id}/follow")
-    suspend fun toggleFollow(@Path("id") creatorId: String): ApiMessageDto
+    suspend fun toggleFollow(@Path("id") creatorId: String): FollowResponseDto
 
     @POST("reports")
     suspend fun submitReport(@Body body: ReportRequestDto): ApiMessageDto
@@ -139,10 +168,16 @@ interface PangoraApiService {
     @POST("meal-plans/generate")
     suspend fun generateMealPlan(@Body body: GenerateMealPlanRequestDto): MealPlanResponseDto
 
+    @POST("meal-plans/slots")
+    suspend fun assignMealSlot(@Body body: AssignMealSlotRequestDto): MealPlanResponseDto
+
     @PATCH("shopping-list/{itemId}")
     suspend fun toggleShoppingItem(@Path("itemId") itemId: String, @Body body: ToggleShoppingRequestDto): ApiMessageDto
 
     // Engagement
+    @GET("achievements")
+    suspend fun getAchievements(): AchievementsDto
+
     @GET("notifications")
     suspend fun getNotifications(): NotificationsResponseDto
 

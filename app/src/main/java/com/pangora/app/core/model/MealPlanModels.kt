@@ -9,8 +9,11 @@ data class MealPlanDay(
     val fullDateLabel: String,
     val breakfast: PlannedMeal? = null,
     val lunch: PlannedMeal? = null,
-    val dinner: PlannedMeal? = null
+    val dinner: PlannedMeal? = null,
+    /** yyyy-MM-dd */
+    val date: String = ""
 ) {
+    val meals: List<PlannedMeal> get() = listOfNotNull(breakfast, lunch, dinner)
     val totalCost: Int get() = (breakfast?.price ?: 0) + (lunch?.price ?: 0) + (dinner?.price ?: 0)
     val hasAnyMeal: Boolean get() = breakfast != null || lunch != null || dinner != null
 }
@@ -32,3 +35,11 @@ data class ShoppingItem(
     val category: String,
     val isChecked: Boolean = false
 )
+
+data class MealPlanPreview(
+    val days: List<MealPlanDay>,
+    val shoppingItems: List<ShoppingItem>,
+    val dailyBudget: Int
+) {
+    val totalCost: Int get() = days.sumOf { it.totalCost }
+}

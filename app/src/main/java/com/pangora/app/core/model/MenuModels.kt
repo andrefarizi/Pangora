@@ -26,7 +26,8 @@ data class MenuItem(
     @DrawableRes val imageRes: Int,
     val tags: List<String> = emptyList(),
     val ingredients: List<IngredientItem> = emptyList(),
-    val steps: List<CookingStep> = emptyList()
+    val steps: List<CookingStep> = emptyList(),
+    val linkedRecipeId: String? = null
 )
 
 data class WarungItem(
