@@ -1,5 +1,6 @@
 package com.pangora.app.core.notification
 
+import com.pangora.app.core.data.PangoraMockData
 import android.app.AlarmManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -37,8 +38,29 @@ object MealReminderScheduler {
         }
     }
 
+    private fun prefs(context: Context) = context.getSharedPreferences("pangora_reminders", Context.MODE_PRIVATE)
+
+    private fun saveSchedule(context: Context, masterEnabled: Boolean, reminders: List<MealReminderEntry>) {
+        prefs(context).edit()
+            .putBoolean("master", masterEnabled)
+            .putStringSet("enabled", reminders.filter { it.enabled }.map { it.id }.toSet())
+            .apply()
+    }
+
+    /** Memasang ulang pengingat sesuai pilihan terakhir pengguna, misalnya setelah HP dinyalakan ulang. */
+    fun rescheduleFromSaved(context: Context) {
+        val saved = prefs(context)
+        val enabledIds = saved.getStringSet("enabled", emptySet()).orEmpty()
+        syncReminders(
+            context,
+            saved.getBoolean("master", false),
+            PangoraMockData.mealReminders.map { it.copy(enabled = it.id in enabledIds) }
+        )
+    }
+
     fun syncReminders(context: Context, masterEnabled: Boolean, reminders: List<MealReminderEntry>) {
         ensureChannel(context)
+        saveSchedule(context, masterEnabled, reminders)
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
 
         reminders.forEachIndexed { index, entry ->
@@ -123,12 +145,7 @@ class BootReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action == Intent.ACTION_BOOT_COMPLETED) {
             MealReminderScheduler.ensureChannel(context)
-            // Re-registers default reminders safely after device restart
-            MealReminderScheduler.syncReminders(
-                context = context,
-                masterEnabled = true,
-                reminders = com.pangora.app.core.data.PangoraMockData.mealReminders
-            )
+            MealReminderScheduler.rescheduleFromSaved(context)
         }
     }
 }

@@ -1,5 +1,11 @@
 package com.pangora.app.core.location
 
+import java.util.Locale
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import com.google.android.gms.location.Priority
+import android.location.Geocoder
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.PackageManager
@@ -18,13 +24,37 @@ class LocationHelper(private val context: Context) {
         return fine || coarse
     }
 
+    /** Titik GPS terkini, atau null kalau izin belum ada atau posisi tidak didapat. */
     @SuppressLint("MissingPermission")
-    suspend fun getCurrentLocationOrDefault(): GeoPoint {
-        if (!hasLocationPermission()) return DEFAULT_USU
+    suspend fun getCurrentLocation(): GeoPoint? {
+        if (!hasLocationPermission()) return null
         return runCatching {
-            val loc = fusedClient.lastLocation.await()
-            if (loc != null) GeoPoint(loc.latitude, loc.longitude) else DEFAULT_USU
-        }.getOrElse { DEFAULT_USU }
+            val fresh = withTimeoutOrNull(8_000) {
+                fusedClient.getCurrentLocation(Priority.PRIORITY_BALANCED_POWER_ACCURACY, null).await()
+            }
+            (fresh ?: fusedClient.lastLocation.await())?.let { GeoPoint(it.latitude, it.longitude) }
+        }.getOrNull()
+    }
+
+    /** Nama jalan dan wilayah untuk sebuah titik; null kalau layanan alamat tidak tersedia. */
+    @Suppress("DEPRECATION")
+    suspend fun describe(point: GeoPoint): Pair<String, String>? = withContext(Dispatchers.IO) {
+        runCatching {
+            val found = Geocoder(context, Locale.forLanguageTag("id-ID")).getFromLocation(point.lat, point.lng, 1)?.firstOrNull()
+                ?: return@runCatching null
+            val label = found.thoroughfare ?: found.subLocality ?: found.locality ?: return@runCatching null
+            val area = listOfNotNull(found.subLocality, found.locality, found.subAdminArea).distinct().joinToString(", ")
+            label to area.ifBlank { label }
+        }.getOrNull()
+    }
+
+    /** Mencari titik peta dari alamat yang diketik; null kalau tidak ditemukan. */
+    @Suppress("DEPRECATION")
+    suspend fun findAddress(address: String): GeoPoint? = withContext(Dispatchers.IO) {
+        runCatching {
+            Geocoder(context, Locale.forLanguageTag("id-ID")).getFromLocationName(address, 1)?.firstOrNull()
+                ?.let { GeoPoint(it.latitude, it.longitude) }
+        }.getOrNull()
     }
 
     companion object {
