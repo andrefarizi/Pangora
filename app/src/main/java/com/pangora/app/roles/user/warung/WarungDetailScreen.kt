@@ -1,5 +1,6 @@
 package com.pangora.app.roles.user.warung
 
+import com.pangora.app.core.util.formatDistance
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -56,7 +57,7 @@ fun WarungDetailScreen(
     onMenuClick: (String) -> Unit,
     onRouteClick: () -> Unit
 ) {
-    val warungMenus = menus.filter { it.id in warung.menuIds }.ifEmpty { menus.take(3) }
+    val warungMenus = menus.filter { it.warungId == warung.id }
 
     Box(modifier = Modifier.fillMaxSize().background(Neutral50)) {
         Column(
@@ -100,7 +101,7 @@ fun WarungDetailScreen(
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         PangoraIcon(PangoraIcons.Star, contentDescription = null, tint = Accent500, size = 16.dp)
                         Text(
-                            "${warung.rating} (${warung.reviewCount} ulasan) · ${warung.distanceMeters} m · ${warung.openStatus}",
+                            "${warung.rating} (${warung.reviewCount} ulasan) · ${formatDistance(warung.distanceMeters)} · ${warung.priceRange}",
                             style = MaterialTheme.typography.bodySmall,
                             color = Neutral500
                         )
@@ -109,7 +110,7 @@ fun WarungDetailScreen(
                 }
 
                 // Opening hours table
-                Surface(shape = PangoraRadius.ShapeLg, color = Neutral0, modifier = Modifier.fillMaxWidth()) {
+                if (warung.hours.isNotEmpty()) Surface(shape = PangoraRadius.ShapeLg, color = Neutral0, modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(PangoraSpace.Md)) {
                         Text("Jam buka", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = Neutral900)
                         Spacer(Modifier.height(8.dp))
@@ -127,6 +128,9 @@ fun WarungDetailScreen(
                 }
 
                 Text("Daftar menu", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = Neutral900)
+                if (warungMenus.isEmpty()) {
+                    Text("Menu warung ini belum terdaftar.", style = MaterialTheme.typography.bodyMedium, color = Neutral500)
+                }
                 warungMenus.forEach { menu ->
                     PangoraMenuCard(
                         title = menu.title,

@@ -1,5 +1,8 @@
 package com.pangora.app.roles.user.warung
 
+import com.pangora.app.core.util.matchesAllWords
+import com.pangora.app.core.util.formatDistance
+import com.pangora.app.core.model.MenuItem
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -68,6 +71,7 @@ import com.pangora.app.core.model.WarungItem
 @Composable
 fun WarungMapScreen(
     warungs: List<WarungItem>,
+    menus: List<MenuItem>,
     onBackClick: () -> Unit,
     onWarungDetailClick: (String) -> Unit,
     onRouteClick: (String) -> Unit
@@ -77,19 +81,20 @@ fun WarungMapScreen(
     var selectedWarungId by remember { mutableStateOf(warungs.firstOrNull()?.id.orEmpty()) }
     val chips = listOf("Semua", "Buka sekarang", "≤ Rp10rb", "Rating 4.7+")
 
-    val filtered = remember(warungs, query, activeChip) {
+    val filtered = remember(warungs.toList(), menus.toList(), query, activeChip) {
         warungs.filter { w ->
-            val matchQ = query.isBlank() || w.name.lowercase().contains(query.lowercase())
+            val menuNames = menus.filter { it.warungId == w.id }.joinToString(" ") { it.title }
+            val matchQ = matchesAllWords(query, w.name, w.categories, menuNames)
             val matchC = when (activeChip) {
                 "Buka sekarang" -> w.isOpen
-                "≤ Rp10rb" -> w.lowestPrice <= 12_000
+                "≤ Rp10rb" -> w.lowestPrice <= 10_000
                 "Rating 4.7+" -> w.rating >= 4.7
                 else -> true
             }
             matchQ && matchC
         }
     }
-    val selectedWarung = filtered.find { it.id == selectedWarungId } ?: filtered.firstOrNull() ?: warungs.first()
+    val selectedWarung = filtered.find { it.id == selectedWarungId } ?: filtered.firstOrNull()
 
     Box(modifier = Modifier.fillMaxSize().background(Color(0xFFF3EFE3))) {
         // Real Figma base map
@@ -127,7 +132,7 @@ fun WarungMapScreen(
             }
 
             filtered.forEach { warung ->
-                val isSelected = warung.id == selectedWarung.id
+                val isSelected = warung.id == selectedWarung?.id
                 val pinX = maxWidth * warung.mapXFraction
                 val pinY = maxHeight * warung.mapYFraction
                 Column(
@@ -200,8 +205,8 @@ fun WarungMapScreen(
         // Recenter Button
         PangoraCircleIconButton(
             icon = PangoraIcons.LocateFixed,
-            contentDescription = "Pusatkan lokasi",
-            onClick = { selectedWarungId = warungs.first().id },
+            contentDescription = "Pilih warung terdekat",
+            onClick = { selectedWarungId = filtered.minByOrNull { it.distanceMeters }?.id.orEmpty() },
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .padding(end = PangoraSpace.Md, bottom = 278.dp)
@@ -246,12 +251,20 @@ fun WarungMapScreen(
                         color = Primary700
                     )
                 }
+                if (selectedWarung == null) {
+                    Text(
+                        "Tidak ada warung yang cocok. Coba kata lain atau pilih “Semua”.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Neutral500,
+                        modifier = Modifier.padding(vertical = PangoraSpace.Md)
+                    )
+                } else {
                 PangoraStoreCard(
                     name = selectedWarung.name,
                     rating = selectedWarung.rating,
                     reviewCount = selectedWarung.reviewCount,
-                    distance = "${selectedWarung.distanceMeters} m · ${selectedWarung.walkMinutes} menit jalan",
-                    subtitle = selectedWarung.categories,
+                    distance = "${formatDistance(selectedWarung.distanceMeters)} · ${selectedWarung.walkMinutes} menit jalan",
+                    subtitle = "${selectedWarung.openStatus} · ${selectedWarung.categories}",
                     imageRes = selectedWarung.imageRes,
                     onClick = { onWarungDetailClick(selectedWarung.id) }
                 )
@@ -269,6 +282,7 @@ fun WarungMapScreen(
                         onClick = { onRouteClick(selectedWarung.id) },
                         modifier = Modifier.weight(1f)
                     )
+                }
                 }
             }
         }

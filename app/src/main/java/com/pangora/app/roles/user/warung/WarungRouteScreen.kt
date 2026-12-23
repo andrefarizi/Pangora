@@ -1,5 +1,6 @@
 package com.pangora.app.roles.user.warung
 
+import com.pangora.app.core.util.formatDistance
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -71,7 +72,7 @@ fun WarungRouteScreen(
     originAddress: String,
     warung: WarungItem,
     onBackClick: () -> Unit,
-    onStartNavigation: (String) -> Unit
+    onOpenMaps: () -> Unit
 ) {
     var modeIndex by remember { mutableIntStateOf(0) } // 0 = Jalan kaki, 1 = Motor
     val isMotor = modeIndex == 1
@@ -210,7 +211,7 @@ fun WarungRouteScreen(
                             color = Primary700
                         )
                         Text(
-                            text = "${warung.distanceMeters} m · $modeLabel · ${if (isMotor) "lewat Jl. Melati" else "rute tercepat"}",
+                            text = "${formatDistance(warung.distanceMeters)} · $modeLabel · perkiraan",
                             style = MaterialTheme.typography.bodySmall,
                             color = Neutral500
                         )
@@ -224,49 +225,24 @@ fun WarungRouteScreen(
                 )
 
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    RouteStepLine(
+                    RouteInfoLine(icon = PangoraIcons.MapPin, title = warung.address)
+                    RouteInfoLine(
                         icon = if (isMotor) PangoraIcons.Bike else PangoraIcons.Footprints,
-                        title = "Keluar ke Jl. Melati arah barat",
-                        distance = "120 m"
-                    )
-                    RouteStepLine(
-                        icon = PangoraIcons.CornerUpLeft,
-                        title = "Belok kiri di dekat Taman Kota",
-                        distance = "100 m"
-                    )
-                    RouteStepLine(
-                        icon = PangoraIcons.CornerUpRight,
-                        title = "${warung.name} ada di sebelah kanan",
-                        distance = "30 m"
+                        title = "Petunjuk belokan lengkap terbuka di Google Maps."
                     )
                 }
 
                 Spacer(Modifier.height(2.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(PangoraSpace.Sm)
-                ) {
-                    PangoraOutlinedButton(
-                        text = "Buka di Google Maps",
-                        onClick = { onStartNavigation("Membuka ${warung.name} di Google Maps") },
-                        modifier = Modifier.weight(1.3f)
-                    )
-                    PangoraPrimaryButton(
-                        text = "Mulai",
-                        onClick = { onStartNavigation("Navigasi $modeLabel ke ${warung.name} dimulai") },
-                        modifier = Modifier.weight(1f)
-                    )
-                }
+                PangoraPrimaryButton(text = "Buka Rute di Google Maps", onClick = onOpenMaps)
             }
         }
     }
 }
 
 @Composable
-private fun RouteStepLine(
+private fun RouteInfoLine(
     @DrawableRes icon: Int,
-    title: String,
-    distance: String
+    title: String
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -287,11 +263,6 @@ private fun RouteStepLine(
             style = MaterialTheme.typography.bodySmall,
             color = Neutral900,
             modifier = Modifier.weight(1f)
-        )
-        Text(
-            text = distance,
-            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-            color = Neutral500
         )
     }
 }
