@@ -115,6 +115,7 @@ private fun GuideSplitRow(label: String, pct: String, amount: String) {
 @Composable
 fun EditBudgetScreen(
     settings: BudgetSettings,
+    isBusy: Boolean,
     onBackClick: () -> Unit,
     onSave: (BudgetSettings) -> Unit
 ) {
@@ -153,7 +154,7 @@ fun EditBudgetScreen(
             PangoraTextField(
                 value = rawText,
                 onValueChange = { input ->
-                    val digits = input.filter { it.isDigit() }
+                    val digits = input.filter { it.isDigit() }.take(9)
                     rawText = digits
                     val amount = digits.toIntOrNull() ?: 0
                     draft = if (isMonthly) {
@@ -165,7 +166,8 @@ fun EditBudgetScreen(
                 label = if (isMonthly) "Budget makan per bulan" else "Budget makan per hari",
                 prefix = "Rp ",
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                helperText = if (isMonthly) {
+                isError = draft.validationError != null,
+                helperText = draft.validationError ?: if (isMonthly) {
                     "Setara ${formatRupiah(draft.monthlyBudget / 30)} per hari (30 hari)."
                 } else {
                     "Setara ${formatRupiah(draft.dailyBudget * 30)} per bulan (30 hari)."
@@ -187,10 +189,10 @@ fun EditBudgetScreen(
             Surface(shape = PangoraRadius.ShapeLg, color = Neutral0, modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(PangoraSpace.Md), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Pembagian per waktu makan", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = Neutral900)
-                    Text("Bagi otomatis: 30% · 40% · 30%", style = MaterialTheme.typography.labelSmall, color = Neutral500)
-                    GuideSplitRow("Sarapan", "30%", formatRupiah(draft.breakfastAmount))
-                    GuideSplitRow("Makan siang", "40%", formatRupiah(draft.lunchAmount))
-                    GuideSplitRow("Makan malam", "30%", formatRupiah(draft.dinnerAmount))
+                    Text("Bagi otomatis: ${draft.breakfastPercent}% · ${draft.lunchPercent}% · ${draft.dinnerPercent}%", style = MaterialTheme.typography.labelSmall, color = Neutral500)
+                    GuideSplitRow("Sarapan", "${draft.breakfastPercent}%", formatRupiah(draft.breakfastAmount))
+                    GuideSplitRow("Makan siang", "${draft.lunchPercent}%", formatRupiah(draft.lunchAmount))
+                    GuideSplitRow("Makan malam", "${draft.dinnerPercent}%", formatRupiah(draft.dinnerAmount))
                 }
             }
             Surface(shape = PangoraRadius.ShapeLg, color = Neutral0, modifier = Modifier.fillMaxWidth()) {
@@ -207,7 +209,11 @@ fun EditBudgetScreen(
             }
         }
         Box(modifier = Modifier.padding(PangoraSpace.Lg)) {
-            PangoraPrimaryButton(text = "Simpan Perubahan", onClick = { onSave(draft) })
+            PangoraPrimaryButton(
+                text = if (isBusy) "Menyimpan…" else "Simpan Perubahan",
+                enabled = draft.validationError == null && !isBusy,
+                onClick = { onSave(draft) }
+            )
         }
     }
 }

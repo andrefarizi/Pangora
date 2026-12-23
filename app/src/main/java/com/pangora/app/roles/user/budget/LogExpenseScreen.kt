@@ -1,5 +1,10 @@
 package com.pangora.app.roles.user.budget
 
+import com.pangora.app.core.designsystem.theme.SemanticError
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -62,36 +67,43 @@ import com.pangora.app.core.model.MealSlotType
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun LogExpenseSheet(
-    defaultTitle: String = "Nasi + Ayam Bakar + Tumis Kangkung",
-    defaultAmount: Int = 15_000,
+    defaultTitle: String = "",
+    defaultAmount: Int = 0,
     defaultSlot: MealSlotType = MealSlotType.LUNCH,
     defaultMode: EatingMode = EatingMode.BUY,
+    defaultNote: String = "",
+    isEditing: Boolean = false,
+    isBusy: Boolean = false,
     onDismiss: () -> Unit,
     onSave: (title: String, amount: Int, slot: MealSlotType, mode: EatingMode, note: String) -> Unit
 ) {
     var title by remember { mutableStateOf(defaultTitle) }
-    var rawAmount by remember { mutableStateOf(defaultAmount.toString()) }
+    var rawAmount by remember { mutableStateOf(if (defaultAmount > 0) defaultAmount.toString() else "") }
     var slot by remember { mutableStateOf(defaultSlot) }
     var modeIndex by remember { mutableIntStateOf(if (defaultMode == EatingMode.COOK) 1 else 0) }
-    var note by remember { mutableStateOf("") }
+    var note by remember { mutableStateOf(defaultNote) }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = Neutral0,
         shape = PangoraRadius.ShapeXl
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .imePadding()
+                .navigationBarsPadding()
                 .padding(horizontal = PangoraSpace.Lg)
-                .padding(bottom = PangoraSpace.Xl),
+                .padding(bottom = PangoraSpace.Lg),
             verticalArrangement = Arrangement.spacedBy(PangoraSpace.Md)
         ) {
-            Text("Catat Pengeluaran", style = MaterialTheme.typography.titleLarge, color = Neutral900)
-            PangoraTextField(value = title, onValueChange = { title = it }, label = "Nama menu")
+            Text(if (isEditing) "Ubah Catatan" else "Catat Pengeluaran", style = MaterialTheme.typography.titleLarge, color = Neutral900)
+            PangoraTextField(value = title, onValueChange = { title = it }, label = "Nama menu", placeholder = "Contoh: Nasi ayam bakar")
             PangoraTextField(
                 value = rawAmount,
-                onValueChange = { rawAmount = it.filter { c -> c.isDigit() } },
+                onValueChange = { rawAmount = it.filter { c -> c.isDigit() }.take(8) },
                 label = "Nominal",
                 prefix = "Rp ",
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
@@ -111,8 +123,8 @@ fun LogExpenseSheet(
             )
             PangoraTextField(value = note, onValueChange = { note = it }, label = "Catatan (opsional)", placeholder = "Misalnya: Warung Bu Sri")
             PangoraPrimaryButton(
-                text = "Simpan Catatan",
-                enabled = title.isNotBlank() && (rawAmount.toIntOrNull() ?: 0) > 0,
+                text = if (isBusy) "Menyimpan…" else if (isEditing) "Simpan Perubahan" else "Simpan Catatan",
+                enabled = !isBusy && title.isNotBlank() && (rawAmount.toIntOrNull() ?: 0) > 0,
                 onClick = {
                     onSave(
                         title.trim(),
@@ -137,6 +149,7 @@ fun ExpenseLoggedScreen(
     mealSlotLabel: String,
     amount: Int,
     remainingBudget: Int,
+    isPending: Boolean,
     onViewBudgetClick: () -> Unit,
     onBackHomeClick: () -> Unit
 ) {
@@ -174,7 +187,8 @@ fun ExpenseLoggedScreen(
         )
         Spacer(Modifier.height(8.dp))
         Text(
-            text = "${formatRupiah(amount)} sudah masuk ke catatan hari ini.",
+            text = if (isPending) "${formatRupiah(amount)} tersimpan di HP ini dan akan dikirim saat server terhubung."
+            else "${formatRupiah(amount)} sudah masuk ke catatan hari ini.",
             style = MaterialTheme.typography.bodyMedium,
             color = Neutral500,
             textAlign = TextAlign.Center
@@ -185,11 +199,11 @@ fun ExpenseLoggedScreen(
                 modifier = Modifier.padding(PangoraSpace.Lg),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Text("Sisa budget hari ini", style = MaterialTheme.typography.bodySmall, color = Neutral500)
+                Text(if (remainingBudget < 0) "Melebihi budget hari ini" else "Sisa budget hari ini", style = MaterialTheme.typography.bodySmall, color = Neutral500)
                 Text(
-                    text = formatRupiah(remainingBudget.coerceAtLeast(0)),
+                    text = formatRupiah(kotlin.math.abs(remainingBudget)),
                     style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.ExtraBold),
-                    color = Primary700
+                    color = if (remainingBudget < 0) SemanticError else Primary700
                 )
             }
         }

@@ -1,5 +1,9 @@
 package com.pangora.app.roles.user.budget
 
+import com.pangora.app.core.data.formatRupiahShort
+import com.pangora.app.core.model.EatingMode
+import com.pangora.app.core.model.MealSlotType
+import com.pangora.app.core.util.PangoraDates
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -77,7 +81,10 @@ import com.pangora.app.core.model.ExpenseItem
 @Composable
 fun BudgetMonitorScreen(
     dailyBudget: Int,
-    expenses: List<ExpenseItem>,
+    monthlyBudget: Int,
+    streakDays: Int,
+    history: List<ExpenseItem>,
+    pendingCount: Int,
     onBackClick: () -> Unit,
     onEditBudgetClick: () -> Unit,
     onGuideClick: () -> Unit,
@@ -86,14 +93,19 @@ fun BudgetMonitorScreen(
     onAddExpenseClick: () -> Unit
 ) {
     var tabIndex by remember { mutableIntStateOf(0) } // 0 = Hari ini, 1 = Minggu ini, 2 = Bulan ini
+    val today = PangoraDates.today()
+    val expenses = history.filter { it.date == today }
     val spentToday = expenses.sumOf { it.amount }
-    val remainingToday = (dailyBudget - spentToday).coerceAtLeast(0)
-    val percentToday = if (dailyBudget > 0) ((spentToday * 100) / dailyBudget).coerceIn(0, 100) else 0
+    val remainingToday = dailyBudget - spentToday
+    val percentToday = percentOf(spentToday, dailyBudget)
 
     val weeklyBudget = dailyBudget * 7
-    val spentWeek = 138_000
-    val remainingWeek = (weeklyBudget - spentWeek).coerceAtLeast(0)
-    val percentWeek = if (weeklyBudget > 0) ((spentWeek * 100) / weeklyBudget).coerceIn(0, 100) else 0
+    val weekDates = PangoraDates.weekOf(today)
+    val weekTotals = weekDates.map { date -> history.filter { it.date == date }.sumOf { it.amount } }
+    val spentWeek = weekTotals.sum()
+    val remainingWeek = weeklyBudget - spentWeek
+    val percentWeek = percentOf(spentWeek, weeklyBudget)
+    val loggedWeekDays = weekTotals.count { it > 0 }
 
     Box(modifier = Modifier.fillMaxSize().background(Neutral50)) {
         Column(
@@ -131,23 +143,41 @@ fun BudgetMonitorScreen(
             Spacer(Modifier.height(PangoraSpace.Sm))
 
             if (tabIndex == 2) {
-                MonthlyReportContent(onHistoryClick = onHistoryClick)
+                MonthlyReportContent(
+                    today = today,
+                    monthlyBudget = monthlyBudget,
+                    dailyBudget = dailyBudget,
+                    streakDays = streakDays,
+                    expenses = history.filter { it.date.take(7) == today.take(7) },
+                    onHistoryClick = onHistoryClick
+                )
             } else {
                 val isWeek = tabIndex == 1
                 val displayPercent = if (isWeek) percentWeek else percentToday
                 val displayRemaining = if (isWeek) remainingWeek else remainingToday
                 val displaySpent = if (isWeek) spentWeek else spentToday
                 val displayTarget = if (isWeek) weeklyBudget else dailyBudget
+                val isOver = displaySpent > displayTarget
+                val shownExpenses = if (isWeek) history.filter { it.date in weekDates } else expenses
 
                 LazyColumn(
                     contentPadding = PaddingValues(start = PangoraSpace.Md, end = PangoraSpace.Md, bottom = 100.dp),
                     verticalArrangement = Arrangement.spacedBy(PangoraSpace.Md)
                 ) {
+                    if (pendingCount > 0) {
+                        item {
+                            PangoraInfoBanner(text = "$pendingCount catatan belum terkirim. Dikirim otomatis saat server terhubung.")
+                        }
+                    }
                     if (!isWeek && percentToday >= 90) {
                         item {
                             PangoraInfoBanner(
-                                text = "Peringatan budget: sisa hari ini tinggal ${formatRupiah(remainingToday)}. Pilih menu hemat atau masak sendiri agar tetap aman.",
-                                tone = BannerTone.Warning
+                                text = if (remainingToday < 0) {
+                                    "Pengeluaran hari ini sudah melebihi budget ${formatRupiah(-remainingToday)}. Pilih menu hemat atau masak sendiri untuk makan berikutnya."
+                                } else {
+                                    "Peringatan budget: sisa hari ini tinggal ${formatRupiah(remainingToday)}. Pilih menu hemat atau masak sendiri agar tetap aman."
+                                },
+                                tone = if (remainingToday < 0) BannerTone.Error else BannerTone.Warning
                             )
                         }
                     }
@@ -162,17 +192,19 @@ fun BudgetMonitorScreen(
                                 PangoraBudgetRing(
                                     percentage = displayPercent,
                                     progressColor = when {
+                                        isOver -> SemanticError
                                         displayPercent >= 90 -> Accent500
-                                        displayPercent > 100 -> SemanticError
                                         else -> Primary600
                                     }
                                 )
                                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Text(if (isWeek) "Sisa minggu ini" else "Sisa hari ini", style = MaterialTheme.typography.bodySmall, color = Neutral500)
                                     Text(
-                                        text = formatRupiah(displayRemaining),
+                                        if (isOver) "Melebihi budget" else if (isWeek) "Sisa minggu ini" else "Sisa hari ini",
+                                        style = MaterialTheme.typography.bodySmall, color = Neutral500)
+                                    Text(
+                                        text = formatRupiah(kotlin.math.abs(displayRemaining)),
                                         style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.ExtraBold),
-                                        color = Primary700
+                                        color = if (isOver) SemanticError else Primary700
                                     )
                                     Text(
                                         text = "Terpakai ${formatRupiah(displaySpent)} dari ${formatRupiah(displayTarget)}",
@@ -180,8 +212,8 @@ fun BudgetMonitorScreen(
                                         color = Neutral500
                                     )
                                     PangoraBadge(
-                                        text = if (displayPercent <= 100) "Sesuai budget" else "Melebihi",
-                                        tone = if (displayPercent <= 100) BadgeTone.Green else BadgeTone.Red
+                                        text = if (isOver) "Melebihi budget" else "Sesuai budget",
+                                        tone = if (isOver) BadgeTone.Red else BadgeTone.Green
                                     )
                                 }
                             }
@@ -191,28 +223,44 @@ fun BudgetMonitorScreen(
                     item {
                         Column(verticalArrangement = Arrangement.spacedBy(PangoraSpace.Xs)) {
                             PangoraSectionHeader(
-                                title = "Gizi hari ini",
-                                actionText = "${expenses.size} dari 3 makan",
+                                title = if (isWeek) "Gizi minggu ini" else "Gizi hari ini",
+                                actionText = if (isWeek) "${shownExpenses.size} catatan" else "${expenses.count { it.mealSlot != MealSlotType.SNACK }} dari 3 makan",
                                 onActionClick = onHistoryClick
                             )
                             PangoraNutritionStatRow(
-                                calories = expenses.sumOf { it.calories },
-                                proteinG = expenses.sumOf { it.proteinG },
-                                carbsG = expenses.sumOf { it.carbsG },
-                                fatG = expenses.sumOf { it.fatG }
+                                calories = shownExpenses.sumOf { it.calories },
+                                proteinG = shownExpenses.sumOf { it.proteinG },
+                                carbsG = shownExpenses.sumOf { it.carbsG },
+                                fatG = shownExpenses.sumOf { it.fatG }
                             )
+                            if (shownExpenses.any { it.calories == 0 }) {
+                                Text(
+                                    "Catatan yang menunya belum ada di data gizi Pangora tidak ikut dihitung.",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = Neutral500
+                                )
+                            }
                         }
                     }
 
                     item {
                         PangoraSectionHeader(
-                            title = "Pengeluaran hari ini",
+                            title = if (isWeek) "Pengeluaran minggu ini" else "Pengeluaran hari ini",
                             actionText = "Lihat riwayat ›",
                             onActionClick = onHistoryClick
                         )
                     }
-                    items(expenses, key = { it.id }) { exp ->
-                        ExpenseRowCard(exp = exp, onClick = { onExpenseClick(exp.id) })
+                    if (shownExpenses.isEmpty()) {
+                        item {
+                            Text(
+                                if (isWeek) "Belum ada pengeluaran minggu ini." else "Belum ada pengeluaran hari ini. Ketuk Catat untuk menambah.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Neutral500
+                            )
+                        }
+                    }
+                    items(shownExpenses, key = { it.id }) { exp ->
+                        ExpenseRowCard(exp = exp, showDate = isWeek, onClick = { onExpenseClick(exp.id) })
                     }
 
                     item {
@@ -224,13 +272,13 @@ fun BudgetMonitorScreen(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text("Minggu ini", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = Neutral900)
-                                    Text("Rata-rata Rp22.000 / hari", style = MaterialTheme.typography.labelSmall, color = Neutral500)
+                                    Text(if (loggedWeekDays > 0) "Rata-rata ${formatRupiah(spentWeek / loggedWeekDays)} / hari" else "Belum ada catatan", style = MaterialTheme.typography.labelSmall, color = Neutral500)
                                 }
                                 Spacer(Modifier.height(PangoraSpace.Md))
                                 PangoraWeeklyBarChart(
                                     labels = listOf("Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"),
-                                    values = listOf(24f, 25f, 18f, 25f, 23f, 23f, 4f),
-                                    highlightedIndex = 5
+                                    values = weekTotals.map { it.toFloat() },
+                                    highlightedIndex = weekDates.indexOf(today)
                                 )
                             }
                         }
@@ -251,9 +299,36 @@ fun BudgetMonitorScreen(
     }
 }
 
+private fun percentOf(part: Int, whole: Int): Int = if (whole > 0) (part * 100L / whole).toInt() else 0
+
 /** Figma 7.4 Laporan Bulanan */
 @Composable
-private fun MonthlyReportContent(onHistoryClick: () -> Unit) {
+private fun MonthlyReportContent(
+    today: String,
+    monthlyBudget: Int,
+    dailyBudget: Int,
+    streakDays: Int,
+    expenses: List<ExpenseItem>,
+    onHistoryClick: () -> Unit
+) {
+    val spent = expenses.sumOf { it.amount }
+    val remaining = monthlyBudget - spent
+    val dayOfMonth = PangoraDates.dayNumber(today).toIntOrNull() ?: 1
+    val daysInMonth = PangoraDates.daysInMonth(today)
+    val daysLeft = daysInMonth - dayOfMonth
+    val loggedDays = expenses.map { it.date }.distinct().size
+    val average = if (loggedDays > 0) spent / loggedDays else 0
+    val saved = dailyBudget * loggedDays - spent
+    val cooked = expenses.filter { it.mode == EatingMode.COOK }.sumOf { it.amount }
+    val bought = spent - cooked
+    val cookedPercent = percentOf(cooked, spent)
+    // Minggu ke-1 = tanggal 1–7, dan seterusnya sampai akhir bulan.
+    val weekTotals = IntArray((daysInMonth + 6) / 7)
+    expenses.forEach { exp ->
+        val day = PangoraDates.dayNumber(exp.date).toIntOrNull() ?: return@forEach
+        weekTotals[(day - 1) / 7] += exp.amount
+    }
+
     LazyColumn(
         contentPadding = PaddingValues(start = PangoraSpace.Md, end = PangoraSpace.Md, bottom = 100.dp),
         verticalArrangement = Arrangement.spacedBy(PangoraSpace.Md)
@@ -270,22 +345,22 @@ private fun MonthlyReportContent(onHistoryClick: () -> Unit) {
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Text(
-                        text = "Pengeluaran makan November",
+                        text = "Pengeluaran makan ${PangoraDates.monthName(today)}",
                         style = MaterialTheme.typography.bodySmall,
                         color = Neutral0.copy(alpha = 0.85f)
                     )
                     Text(
-                        text = "Rp560.000",
+                        text = formatRupiah(spent),
                         style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.ExtraBold),
                         color = Neutral0
                     )
                     Text(
-                        text = "dari target Rp750.000",
+                        text = "dari target ${formatRupiah(monthlyBudget)}",
                         style = MaterialTheme.typography.labelSmall,
                         color = Neutral0.copy(alpha = 0.8f)
                     )
                     LinearProgressIndicator(
-                        progress = { 560f / 750f },
+                        progress = { if (monthlyBudget > 0) (spent.toFloat() / monthlyBudget).coerceIn(0f, 1f) else 0f },
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(10.dp)
@@ -299,12 +374,12 @@ private fun MonthlyReportContent(onHistoryClick: () -> Unit) {
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text(
-                            text = "Sisa Rp190.000",
+                            text = if (remaining < 0) "Melebihi ${formatRupiah(-remaining)}" else "Sisa ${formatRupiah(remaining)}",
                             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                             color = Accent500
                         )
                         Text(
-                            text = "16 hari lagi",
+                            text = if (daysLeft == 0) "Hari terakhir" else "$daysLeft hari lagi",
                             style = MaterialTheme.typography.labelMedium,
                             color = Neutral0.copy(alpha = 0.9f)
                         )
@@ -319,9 +394,9 @@ private fun MonthlyReportContent(onHistoryClick: () -> Unit) {
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                ReportStatCard(R.drawable.img_ilustrasi_uang, "Rp64rb", "Lebih hemat", Modifier.weight(1f))
-                ReportStatCard(R.drawable.img_ilustrasi_api, "9 hari", "Streak", Modifier.weight(1f))
-                ReportStatCard(R.drawable.img_ilustrasi_target, "Rp20rb", "Rata-rata/hari", Modifier.weight(1f))
+                ReportStatCard(R.drawable.img_ilustrasi_uang, formatRupiahShort(kotlin.math.abs(saved)), if (saved < 0) "Lebih boros" else "Lebih hemat", Modifier.weight(1f))
+                ReportStatCard(R.drawable.img_ilustrasi_api, "$streakDays hari", "Streak", Modifier.weight(1f))
+                ReportStatCard(R.drawable.img_ilustrasi_target, formatRupiahShort(average), "Rata-rata/hari", Modifier.weight(1f))
             }
         }
 
@@ -342,28 +417,29 @@ private fun MonthlyReportContent(onHistoryClick: () -> Unit) {
                             .fillMaxWidth()
                             .height(14.dp)
                             .clip(PangoraRadius.ShapePill)
+                            .background(Neutral100)
                     ) {
-                        Box(
+                        if (cooked > 0) Box(
                             modifier = Modifier
-                                .weight(0.30f)
+                                .weight(cooked.toFloat())
                                 .fillMaxSize()
                                 .background(Primary600)
                         )
-                        Box(
+                        if (bought > 0) Box(
                             modifier = Modifier
-                                .weight(0.70f)
+                                .weight(bought.toFloat())
                                 .fillMaxSize()
                                 .background(Accent500)
                         )
                     }
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Column {
-                            Text("Masak sendiri · 30%", style = MaterialTheme.typography.labelSmall, color = Neutral500)
-                            Text("Rp168.000", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = Primary700)
+                            Text("Masak sendiri · $cookedPercent%", style = MaterialTheme.typography.labelSmall, color = Neutral500)
+                            Text(formatRupiah(cooked), style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = Primary700)
                         }
                         Column(horizontalAlignment = Alignment.End) {
-                            Text("Beli jadi · 70%", style = MaterialTheme.typography.labelSmall, color = Neutral500)
-                            Text("Rp392.000", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = Secondary500)
+                            Text("Beli jadi · ${if (spent > 0) 100 - cookedPercent else 0}%", style = MaterialTheme.typography.labelSmall, color = Neutral500)
+                            Text(formatRupiah(bought), style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = Secondary500)
                         }
                     }
                 }
@@ -393,18 +469,22 @@ private fun MonthlyReportContent(onHistoryClick: () -> Unit) {
                     }
                     Spacer(Modifier.height(PangoraSpace.Md))
                     PangoraWeeklyBarChart(
-                        labels = listOf("Mgg 1", "Mgg 2", "Mgg 3", "Mgg 4"),
-                        values = listOf(140f, 152f, 138f, 130f),
-                        highlightedIndex = 1,
-                        topLabels = listOf("Rp140rb", "Rp152rb", "Rp138rb", "Rp130rb")
+                        labels = weekTotals.indices.map { "Mgg ${it + 1}" },
+                        values = weekTotals.map { it.toFloat() },
+                        highlightedIndex = (dayOfMonth - 1) / 7,
+                        topLabels = weekTotals.map { if (it == 0) "–" else formatRupiahShort(it) }
                     )
                 }
             }
         }
         item {
             PangoraInfoBanner(
-                text = "Keren! Kamu hemat Rp190.000 bulan ini dibanding target Rp750.000 karena rutin masak sendiri.",
-                tone = BannerTone.Success
+                text = when {
+                    loggedDays == 0 -> "Belum ada catatan bulan ini. Mulai catat makanmu supaya laporannya terisi."
+                    saved < 0 -> "Dari $loggedDays hari yang tercatat, pengeluaranmu ${formatRupiah(-saved)} di atas budget harian."
+                    else -> "Dari $loggedDays hari yang tercatat, kamu hemat ${formatRupiah(saved)} dibanding budget harian."
+                },
+                tone = if (saved < 0) BannerTone.Warning else BannerTone.Success
             )
         }
     }
@@ -453,6 +533,7 @@ private fun ReportStatCard(
 @Composable
 internal fun ExpenseRowCard(
     exp: ExpenseItem,
+    showDate: Boolean = false,
     onClick: () -> Unit
 ) {
     Surface(
@@ -476,7 +557,7 @@ internal fun ExpenseRowCard(
             )
             Column(modifier = Modifier.weight(1f)) {
                 Text(exp.title, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = Neutral900, maxLines = 2)
-                Text("${exp.mealSlot.label} · ${exp.timeLabel} · ${exp.mode.label}", style = MaterialTheme.typography.labelSmall, color = Neutral500)
+                Text(listOfNotNull(exp.mealSlot.label, exp.dateLabel.takeIf { showDate }, exp.timeLabel, exp.mode.label).joinToString(" · "), style = MaterialTheme.typography.labelSmall, color = Neutral500)
             }
             Text(formatRupiah(exp.amount), style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = Neutral900)
         }

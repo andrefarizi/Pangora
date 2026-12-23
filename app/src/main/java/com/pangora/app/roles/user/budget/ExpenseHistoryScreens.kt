@@ -1,5 +1,6 @@
 package com.pangora.app.roles.user.budget
 
+import com.pangora.app.core.util.PangoraDates
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -64,6 +65,7 @@ import com.pangora.app.core.model.ExpenseItem
 @Composable
 fun ExpenseHistoryScreen(
     expenses: List<ExpenseItem>,
+    dailyBudget: Int,
     onBackClick: () -> Unit,
     onExpenseClick: (String) -> Unit
 ) {
@@ -73,21 +75,12 @@ fun ExpenseHistoryScreen(
         2 -> expenses.filter { it.mode == EatingMode.COOK }
         else -> expenses
     }
-    val totalOut = when (tabIndex) {
-        1 -> 228_500
-        2 -> 84_000
-        else -> 312_500
-    }
-    val avgDaily = when (tabIndex) {
-        1 -> 15_200
-        2 -> 5_600
-        else -> 20_800
-    }
-    val saved = when (tabIndex) {
-        1 -> 21_500
-        2 -> 41_000
-        else -> 62_500
-    }
+    val today = PangoraDates.today()
+    val thisMonth = filtered.filter { it.date.take(7) == today.take(7) }
+    val loggedDays = thisMonth.map { it.date }.distinct().size
+    val totalOut = thisMonth.sumOf { it.amount }
+    val avgDaily = if (loggedDays > 0) totalOut / loggedDays else 0
+    val avgPerMeal = if (thisMonth.isNotEmpty()) totalOut / thisMonth.size else 0
     val grouped = filtered.groupBy { it.dateLabel }
 
     Column(
@@ -114,13 +107,28 @@ fun ExpenseHistoryScreen(
             item {
                 Surface(shape = PangoraRadius.ShapeXl, color = Neutral0, modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(PangoraSpace.Md), verticalArrangement = Arrangement.spacedBy(PangoraSpace.Sm)) {
-                        Text("November 2026 · 15 hari tercatat", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = Neutral900)
+                        Text("${PangoraDates.monthName(today)} ${PangoraDates.year(today)} · $loggedDays hari tercatat", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = Neutral900)
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             MiniSummary("Total keluar", formatRupiah(totalOut), Neutral900)
                             MiniSummary("Rata-rata/hari", formatRupiah(avgDaily), Neutral900)
-                            MiniSummary("Lebih hemat", formatRupiah(saved), Primary700)
+                            if (tabIndex == 0) {
+                                val diff = dailyBudget * loggedDays - totalOut
+                                MiniSummary(if (diff < 0) "Melebihi budget" else "Lebih hemat", formatRupiah(kotlin.math.abs(diff)), if (diff < 0) SemanticError else Primary700)
+                            } else {
+                                MiniSummary("Rata-rata/makan", formatRupiah(avgPerMeal), Primary700)
+                            }
                         }
                     }
+                }
+            }
+            if (filtered.isEmpty()) {
+                item {
+                    Text(
+                        "Belum ada pengeluaran tercatat.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Neutral500,
+                        modifier = Modifier.padding(vertical = PangoraSpace.Lg)
+                    )
                 }
             }
             grouped.forEach { (date, itemsInDate) ->
@@ -151,6 +159,7 @@ private fun MiniSummary(label: String, value: String, valueColor: androidx.compo
 @Composable
 fun ExpenseDetailScreen(
     expense: ExpenseItem,
+    isBusy: Boolean,
     onBackClick: () -> Unit,
     onEditClick: () -> Unit,
     onDeleteConfirmed: () -> Unit
@@ -199,10 +208,12 @@ fun ExpenseDetailScreen(
             Surface(shape = PangoraRadius.ShapeXl, color = Neutral0, modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(PangoraSpace.Md), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Dampak ke budget", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = Neutral900)
-                    ImpactRow("Jatah ${expense.mealSlot.label.lowercase()}", formatRupiah(expense.budgetAllocation), Neutral900)
+                    if (expense.budgetAllocation == 0) {
+                        Text("Camilan tidak punya jatah sendiri; biayanya mengurangi sisa budget harian.", style = MaterialTheme.typography.bodySmall, color = Neutral500)
+                    } else ImpactRow("Jatah ${expense.mealSlot.label.lowercase()}", formatRupiah(expense.budgetAllocation), Neutral900)
                     ImpactRow("Yang kamu bayar", formatRupiah(expense.amount), Neutral900)
-                    HorizontalDivider(color = Neutral100)
-                    ImpactRow(
+                    if (expense.budgetAllocation > 0) HorizontalDivider(color = Neutral100)
+                    if (expense.budgetAllocation > 0) ImpactRow(
                         label = if (diff > 0) "Melebihi jatah" else "Sisa jatah",
                         value = formatRupiah(kotlin.math.abs(diff)),
                         color = if (diff > 0) SemanticError else Primary700
@@ -214,15 +225,15 @@ fun ExpenseDetailScreen(
             modifier = Modifier.padding(PangoraSpace.Lg),
             verticalArrangement = Arrangement.spacedBy(PangoraSpace.Xs)
         ) {
-            PangoraOutlinedButton(text = "Edit Catatan", onClick = onEditClick)
-            PangoraDangerButton(text = "Hapus Catatan", onClick = { showDeleteDialog = true })
+            PangoraOutlinedButton(text = "Edit Catatan", enabled = !isBusy, onClick = onEditClick)
+            PangoraDangerButton(text = if (isBusy) "Memproses…" else "Hapus Catatan", enabled = !isBusy, onClick = { showDeleteDialog = true })
         }
     }
 
     if (showDeleteDialog) {
         PangoraConfirmDialog(
             title = "Hapus catatan ini?",
-            message = "Pengeluaran ${formatRupiah(expense.amount)} akan dihapus dan sisa budget hari ini dihitung ulang.",
+            message = "Pengeluaran ${formatRupiah(expense.amount)} akan dihapus dan sisa budgetmu dihitung ulang.",
             confirmText = "Hapus",
             dismissText = "Batal",
             imageRes = R.drawable.img_dialog_delete,
