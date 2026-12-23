@@ -1,5 +1,6 @@
 package com.pangora.app.roles.user.profile
 
+import com.pangora.app.core.model.UserRole
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -62,6 +63,7 @@ import com.pangora.app.core.model.UserProfile
 fun ProfileScreen(
     profile: UserProfile,
     budget: BudgetSettings,
+    recipeCount: Int,
     remindersEnabled: Boolean,
     onToggleReminders: (Boolean) -> Unit,
     onEditProfileClick: () -> Unit,
@@ -151,24 +153,26 @@ fun ProfileScreen(
         item {
             Surface(shape = PangoraRadius.ShapeXl, color = Neutral0, modifier = Modifier.fillMaxWidth()) {
                 Column {
-                    PangoraSettingsRow(
-                        icon = PangoraIcons.ChefHat,
-                        title = "Dasbor Kreator",
-                        subtitle = "4 resep",
-                        onClick = onCreatorDashboardClick
-                    )
-                    HorizontalDivider(color = Neutral100, modifier = Modifier.padding(horizontal = PangoraSpace.Md))
-                    PangoraSettingsRow(
-                        icon = PangoraIcons.Star,
-                        title = "Jadi Kreator",
-                        subtitle = "Info & syarat",
-                        onClick = onBecomeCreatorClick
-                    )
+                    if (profile.role == UserRole.CREATOR) {
+                        PangoraSettingsRow(
+                            icon = PangoraIcons.ChefHat,
+                            title = "Dasbor Kreator",
+                            subtitle = "$recipeCount resep",
+                            onClick = onCreatorDashboardClick
+                        )
+                    } else {
+                        PangoraSettingsRow(
+                            icon = PangoraIcons.Star,
+                            title = "Jadi Kreator",
+                            subtitle = "Info & syarat",
+                            onClick = onBecomeCreatorClick
+                        )
+                    }
                     HorizontalDivider(color = Neutral100, modifier = Modifier.padding(horizontal = PangoraSpace.Md))
                     PangoraSettingsRow(
                         icon = PangoraIcons.Utensils,
                         title = "Preferensi makan",
-                        subtitle = profile.dietaryPreferences.joinToString(", ").ifBlank { "Semua" },
+                        subtitle = profile.dietaryPreferences.joinToString(", ").ifBlank { "Tanpa pantangan" },
                         onClick = onPreferencesClick
                     )
                     HorizontalDivider(color = Neutral100, modifier = Modifier.padding(horizontal = PangoraSpace.Md))

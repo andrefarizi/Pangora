@@ -1,5 +1,16 @@
 package com.pangora.app.roles.user.profile
 
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.foundation.text.KeyboardOptions
+import com.pangora.app.core.util.matchesAllWords
+import com.pangora.app.core.util.isValidEmail
+import com.pangora.app.core.util.formatDistance
+import com.pangora.app.core.util.PangoraDates
+import com.pangora.app.core.model.AchievementSummary
+import com.pangora.app.core.model.TasteOptions
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -88,6 +99,7 @@ import com.pangora.app.core.model.WarungItem
 @Composable
 fun EditProfileScreen(
     profile: UserProfile,
+    isBusy: Boolean,
     onBackClick: () -> Unit,
     onSave: (name: String, email: String, phone: String, livingPlace: String) -> Unit
 ) {
@@ -95,6 +107,9 @@ fun EditProfileScreen(
     var email by remember { mutableStateOf(profile.email) }
     var phone by remember { mutableStateOf(profile.phone) }
     var livingPlace by remember { mutableStateOf(profile.livingPlace) }
+    val nameError = "Nama minimal 2 huruf".takeIf { name.trim().length < 2 }
+    val emailError = "Format email belum benar".takeIf { !isValidEmail(email) }
+    val phoneError = "Isi 9–15 angka, boleh diawali +".takeIf { phone.isNotBlank() && !Regex("^\\+?\\d{9,15}$").matches(phone.filterNot { it == ' ' || it == '-' }) }
 
     Column(
         modifier = Modifier
@@ -119,15 +134,15 @@ fun EditProfileScreen(
                 modifier = Modifier.size(92.dp).clip(CircleShape),
                 contentScale = ContentScale.Crop
             )
-            Text("Ganti foto", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), color = Primary700)
-            PangoraTextField(value = name, onValueChange = { name = it }, label = "Nama lengkap")
-            PangoraTextField(value = email, onValueChange = { email = it }, label = "Email")
-            PangoraTextField(value = phone, onValueChange = { phone = it }, label = "Nomor HP")
+            PangoraTextField(value = name, onValueChange = { name = it }, label = "Nama lengkap", helperText = nameError, isError = nameError != null)
+            PangoraTextField(value = email, onValueChange = { email = it }, label = "Email", helperText = emailError, isError = emailError != null, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email))
+            PangoraTextField(value = phone, onValueChange = { phone = it }, label = "Nomor HP", helperText = phoneError, isError = phoneError != null, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone))
             PangoraTextField(value = livingPlace, onValueChange = { livingPlace = it }, label = "Tempat tinggal")
         }
         Box(modifier = Modifier.padding(PangoraSpace.Lg)) {
             PangoraPrimaryButton(
-                text = "Simpan Perubahan",
+                text = if (isBusy) "Menyimpan…" else "Simpan Perubahan",
+                enabled = nameError == null && emailError == null && phoneError == null && !isBusy,
                 onClick = { onSave(name.trim(), email.trim(), phone.trim(), livingPlace.trim()) }
             )
         }
@@ -141,6 +156,7 @@ fun EatingPreferencesScreen(
     selectedRestrictions: Set<String>,
     selectedAllergies: Set<String>,
     spiceLevel: String,
+    isBusy: Boolean,
     onSave: (Set<String>, Set<String>, String) -> Unit,
     onBackClick: () -> Unit
 ) {
@@ -166,7 +182,7 @@ fun EatingPreferencesScreen(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Pantangan", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = Neutral900)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("Halal", "Vegetarian", "Vegan", "Rendah Gula", "Rendah Garam").forEach { item ->
+                    TasteOptions.restrictions.forEach { item ->
                         PangoraChip(item, item in restrictions, {
                             restrictions = if (item in restrictions) restrictions - item else restrictions + item
                         })
@@ -176,9 +192,9 @@ fun EatingPreferencesScreen(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Alergi", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = Neutral900)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("Kacang", "Seafood", "Telur", "Susu", "Gluten").forEach { item ->
+                    TasteOptions.allergies.forEach { item ->
                         PangoraChip(item, item in allergies, {
-                            allergies = if (item in allergies) allergies - item else allergies + item
+                            allergies = TasteOptions.toggleAllergy(allergies, item)
                         })
                     }
                 }
@@ -186,14 +202,14 @@ fun EatingPreferencesScreen(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Tingkat pedas", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = Neutral900)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("Tidak pedas", "Sedang", "Pedas", "Super pedas").forEach { item ->
+                    TasteOptions.spiceLevels.forEach { item ->
                         PangoraChip(item, spice == item, { spice = item })
                     }
                 }
             }
         }
         Box(modifier = Modifier.padding(PangoraSpace.Lg)) {
-            PangoraPrimaryButton(text = "Simpan Preferensi", onClick = { onSave(restrictions, allergies, spice) })
+            PangoraPrimaryButton(text = if (isBusy) "Menyimpan…" else "Simpan Preferensi", enabled = !isBusy, onClick = { onSave(restrictions, allergies, spice) })
         }
     }
 }
@@ -225,6 +241,15 @@ fun FavoritesScreen(
             contentPadding = PaddingValues(PangoraSpace.Md),
             verticalArrangement = Arrangement.spacedBy(PangoraSpace.Sm)
         ) {
+            val emptyText = when {
+                tabIndex == 0 && favoriteMenus.isEmpty() -> "Belum ada menu favorit. Ketuk ikon hati di halaman menu."
+                tabIndex == 1 && savedRecipes.isEmpty() -> "Belum ada resep tersimpan. Ketuk ikon simpan di halaman resep."
+                tabIndex == 2 && warungs.isEmpty() -> "Warung dari menu favoritmu akan muncul di sini."
+                else -> null
+            }
+            if (emptyText != null) {
+                item { Text(emptyText, style = MaterialTheme.typography.bodyMedium, color = Neutral500) }
+            }
             when (tabIndex) {
                 0 -> items(favoriteMenus, key = { it.id }) { m ->
                     PangoraMenuCard(
@@ -237,11 +262,12 @@ fun FavoritesScreen(
                     PangoraMenuCard(
                         r.title, formatRupiah(r.costPerPortion, approx = true), "${r.durationMinutes} mnt · ${r.author.name}",
                         "Disimpan", BadgeTone.Green, r.imageRes,
-                        { onRecipeClick(r.id) }
+                        { onRecipeClick(r.id) },
+                        photoUrl = r.photoUrl
                     )
                 }
-                else -> items(warungs.take(3), key = { it.id }) { w ->
-                    PangoraStoreCard(w.name, w.rating, w.reviewCount, "${w.distanceMeters} m", w.categories, w.imageRes, { onWarungClick(w.id) })
+                else -> items(warungs, key = { it.id }) { w ->
+                    PangoraStoreCard(w.name, w.rating, w.reviewCount, formatDistance(w.distanceMeters), w.categories, w.imageRes, { onWarungClick(w.id) })
                 }
             }
         }
@@ -251,9 +277,11 @@ fun FavoritesScreen(
 /** Figma 11.5 Pencapaian */
 @Composable
 fun AchievementsScreen(
-    achievements: List<AchievementEntry>,
+    summary: AchievementSummary,
+    dailyBudget: Int,
     onBackClick: () -> Unit
 ) {
+    val today = PangoraDates.today()
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -297,12 +325,12 @@ fun AchievementsScreen(
                             }
                             Column {
                                 Text(
-                                    "Streak 9 hari",
+                                    "Streak ${summary.streakDays} hari",
                                     style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.ExtraBold),
                                     color = Neutral0
                                 )
                                 Text(
-                                    "Makan sesuai budget 9 hari berturut-turut!",
+                                    if (summary.streakDays > 0) "Makan sesuai budget ${summary.streakDays} hari berturut-turut!" else "Catat makanmu dan jaga di bawah ${formatRupiah(dailyBudget)} untuk memulai streak.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = Neutral0.copy(alpha = 0.85f)
                                 )
@@ -313,8 +341,8 @@ fun AchievementsScreen(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            listOf("S", "S", "R", "K", "J", "S", "M").forEachIndexed { idx, day ->
-                                val done = idx < 6
+                            PangoraDates.weekOf(today).forEach { date ->
+                                val done = date in summary.loggedDates
                                 Column(
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -331,7 +359,7 @@ fun AchievementsScreen(
                                         }
                                     }
                                     Text(
-                                        text = day,
+                                        text = PangoraDates.dayShort(date),
                                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                         color = Neutral0.copy(alpha = 0.85f)
                                     )
@@ -341,25 +369,25 @@ fun AchievementsScreen(
                     }
                 }
             }
-            item {
+            summary.challenge?.let { challenge -> item {
                 Surface(shape = PangoraRadius.ShapeXl, color = Neutral0, modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(PangoraSpace.Lg), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("Tantangan minggu ini", style = MaterialTheme.typography.labelSmall, color = Neutral500)
-                        Text("7 hari makan sehat di bawah Rp150.000", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = Neutral900)
+                        Text(challenge.title, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = Neutral900)
                         LinearProgressIndicator(
-                            progress = { 5f / 7f },
+                            progress = { (challenge.daysDone.toFloat() / challenge.targetDays.coerceAtLeast(1)).coerceIn(0f, 1f) },
                             modifier = Modifier.fillMaxWidth().height(8.dp).clip(PangoraRadius.ShapePill),
                             color = Accent500,
                             trackColor = Neutral100,
                             strokeCap = StrokeCap.Round
                         )
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("5 dari 7 hari", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = Primary700)
-                            Text("Rp98.000 terpakai", style = MaterialTheme.typography.labelSmall, color = Neutral500)
+                            Text("${challenge.daysDone} dari ${challenge.targetDays} hari", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = Primary700)
+                            Text("${formatRupiah(challenge.spent)} terpakai", style = MaterialTheme.typography.labelSmall, color = Neutral500)
                         }
                     }
                 }
-            }
+            } }
             item {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -367,23 +395,17 @@ fun AchievementsScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text("Lencana", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = Neutral900)
-                    Text("3 dari 6", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), color = Primary700)
+                    Text("${summary.badges.count { it.unlocked }} dari ${summary.badges.size}", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), color = Primary700)
                 }
             }
             item {
                 // 3-col × 2-row badge grid matching Figma 11.5
-                val gridBadges = listOf(
-                    Triple("Master Hemat", true, R.drawable.img_ilustrasi_uang),
-                    Triple("Pejuang Sayur", true, R.drawable.img_ilustrasi_sayur),
-                    Triple("Koki Kos", true, R.drawable.img_ilustrasi_koki),
-                    Triple("Sarapan Rajin", false, R.drawable.img_pengingat_sarapan),
-                    Triple("Streak 30 Hari", false, R.drawable.img_ilustrasi_api),
-                    Triple("Juara Budget", false, R.drawable.img_ilustrasi_piala)
-                )
                 Column(verticalArrangement = Arrangement.spacedBy(PangoraSpace.Sm)) {
-                    gridBadges.chunked(3).forEach { rowItems ->
+                    summary.badges.chunked(3).forEach { rowItems ->
                         Row(horizontalArrangement = Arrangement.spacedBy(PangoraSpace.Sm)) {
-                            rowItems.forEach { (title, unlocked, imgRes) ->
+                            rowItems.forEach { badge ->
+                                val title = badge.title
+                                val unlocked = badge.unlocked
                                 Surface(
                                     modifier = Modifier.weight(1f),
                                     shape = PangoraRadius.ShapeLg,
@@ -403,7 +425,7 @@ fun AchievementsScreen(
                                         ) {
                                             if (unlocked) {
                                                 Image(
-                                                    painterResource(imgRes),
+                                                    painterResource(badge.imageRes),
                                                     contentDescription = title,
                                                     modifier = Modifier.size(34.dp),
                                                     contentScale = ContentScale.Fit
@@ -422,9 +444,13 @@ fun AchievementsScreen(
                                             textAlign = TextAlign.Center,
                                             maxLines = 2
                                         )
+                                        if (!unlocked && badge.progressLabel.isNotBlank()) {
+                                            Text(badge.progressLabel, style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp), color = Neutral500, textAlign = TextAlign.Center)
+                                        }
                                     }
                                 }
                             }
+                            repeat(3 - rowItems.size) { Spacer(Modifier.weight(1f)) }
                         }
                     }
                 }
@@ -434,17 +460,20 @@ fun AchievementsScreen(
 }
 
 /** Figma 11.6 Pusat Bantuan */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HelpCenterScreen(
+    firstName: String,
     faqs: List<FaqEntry>,
+    isBusy: Boolean,
     onBackClick: () -> Unit,
-    onContactSupportClick: () -> Unit
+    onSubmitTicket: (subject: String, message: String, onSuccess: () -> Unit) -> Unit
 ) {
+    var showContactSheet by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
     var expandedId by remember { mutableStateOf(faqs.firstOrNull()?.id) }
-    val filtered = if (query.isBlank()) faqs else faqs.filter {
-        it.question.lowercase().contains(query.lowercase()) || it.answer.lowercase().contains(query.lowercase())
-    }
+    val filtered = faqs.filter { matchesAllWords(query, it.topic, it.question, it.answer) }
+    fun articles(topic: String) = "${faqs.count { it.topic == topic }} artikel"
 
     Column(
         modifier = Modifier
@@ -460,24 +489,27 @@ fun HelpCenterScreen(
             verticalArrangement = Arrangement.spacedBy(PangoraSpace.Sm)
         ) {
             item {
-                Text("Hai Raka, ada yang bisa dibantu?", style = MaterialTheme.typography.headlineSmall, color = Neutral900)
+                Text(if (firstName.isBlank()) "Hai, ada yang bisa dibantu?" else "Hai $firstName, ada yang bisa dibantu?", style = MaterialTheme.typography.headlineSmall, color = Neutral900)
                 Text("Cari jawaban atau pilih topik di bawah.", style = MaterialTheme.typography.bodySmall, color = Neutral500)
                 Spacer(Modifier.height(PangoraSpace.Sm))
                 PangoraSearchBar(query, { query = it }, "Cari pertanyaan...", showFilterButton = false)
             }
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(PangoraSpace.Sm)) {
-                    TopicTile("Budget", "6 artikel", Primary100, Modifier.weight(1f)) { query = "budget" }
-                    TopicTile("Scan Bahan", "5 artikel", Secondary100, Modifier.weight(1f)) { query = "scan" }
+                    TopicTile("Budget", articles("Budget"), Primary100, Modifier.weight(1f)) { query = if (query == "Budget") "" else "Budget" }
+                    TopicTile("Scan Bahan", articles("Scan Bahan"), Secondary100, Modifier.weight(1f)) { query = if (query == "Scan Bahan") "" else "Scan Bahan" }
                 }
                 Spacer(Modifier.height(PangoraSpace.Xs))
                 Row(horizontalArrangement = Arrangement.spacedBy(PangoraSpace.Sm)) {
-                    TopicTile("Rencana", "4 artikel", Accent100, Modifier.weight(1f)) { query = "rencana" }
-                    TopicTile("Akun & Kreator", "4 artikel", SemanticInfoSoft, Modifier.weight(1f)) { query = "kreator" }
+                    TopicTile("Rencana", articles("Rencana"), Accent100, Modifier.weight(1f)) { query = if (query == "Rencana") "" else "Rencana" }
+                    TopicTile("Akun & Kreator", articles("Akun"), SemanticInfoSoft, Modifier.weight(1f)) { query = if (query == "Akun") "" else "Akun" }
                 }
             }
             item {
                 Text("Pertanyaan umum", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = Neutral900)
+            }
+            if (filtered.isEmpty()) {
+                item { Text("Belum ada jawaban yang cocok. Tulis pertanyaanmu ke tim kami di bawah.", style = MaterialTheme.typography.bodyMedium, color = Neutral500) }
             }
             items(filtered, key = { it.id }) { faq ->
                 val expanded = expandedId == faq.id
@@ -509,8 +541,33 @@ fun HelpCenterScreen(
             PangoraOutlinedButton(
                 text = "Hubungi Tim Pangora",
                 leadingIcon = PangoraIcons.Headset,
-                onClick = onContactSupportClick
+                onClick = { showContactSheet = true }
             )
+        }
+    }
+
+    if (showContactSheet) {
+        var subject by remember { mutableStateOf("") }
+        var message by remember { mutableStateOf("") }
+        ModalBottomSheet(
+            onDismissRequest = { showContactSheet = false },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = Neutral0,
+            shape = PangoraRadius.ShapeXl
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(horizontal = PangoraSpace.Lg).padding(bottom = PangoraSpace.Lg),
+                verticalArrangement = Arrangement.spacedBy(PangoraSpace.Md)
+            ) {
+                Text("Hubungi Tim Pangora", style = MaterialTheme.typography.titleLarge, color = Neutral900)
+                PangoraTextField(value = subject, onValueChange = { subject = it }, label = "Judul", placeholder = "Contoh: Budget tidak berubah")
+                PangoraTextField(value = message, onValueChange = { message = it }, label = "Ceritakan masalahnya", placeholder = "Apa yang terjadi, dan di halaman mana?", singleLine = false, minLines = 3)
+                PangoraPrimaryButton(
+                    text = if (isBusy) "Mengirim…" else "Kirim",
+                    enabled = subject.trim().length >= 3 && message.trim().length >= 5 && !isBusy,
+                    onClick = { onSubmitTicket(subject.trim(), message.trim()) { showContactSheet = false } }
+                )
+            }
         }
     }
 }
@@ -593,7 +650,7 @@ fun MealRemindersScreen(
                         }
                         PangoraToggle(
                             checked = masterEnabled && rm.enabled,
-                            onCheckedChange = { onToggleReminder(rm.id) }
+                            onCheckedChange = { if (masterEnabled) onToggleReminder(rm.id) else onToggleMaster(true) }
                         )
                     }
                 }
