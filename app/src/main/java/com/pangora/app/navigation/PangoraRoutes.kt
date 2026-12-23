@@ -100,4 +100,7 @@ object PangoraRoutes {
     const val WRITE_RECIPE_STEPS = "creator/write_steps"
     const val PREVIEW_PUBLISH = "creator/preview_publish"
     const val RECIPE_SUBMITTED = "creator/submitted"
+
+    /** Halaman yang boleh dibuka dari banner Beranda. Samakan dengan BANNER_ROUTES di server. */
+    val BANNER_TARGETS = setOf(RECIPES, SEARCH, SCAN_GUIDE, ACHIEVEMENTS, BUDGET_MONITOR, MEAL_PLAN, WARUNG_MAP)
 }

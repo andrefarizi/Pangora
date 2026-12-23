@@ -401,6 +401,10 @@ fun PangoraApp() {
                     bookmarkedRecipeIds = state.bookmarkedRecipeIds,
                     followedCreatorIds = state.followedCreatorIds,
                     challenge = state.achievements.challenge,
+                    banners = state.homeBanners,
+                    onBannerClick = { route ->
+                        if (route == PangoraRoutes.RECIPES || route == PangoraRoutes.MEAL_PLAN) openTab(route) else navController.navigate(route)
+                    },
                     showTourStep = state.tourStep,
                     onTourNext = {
                         val cur = state.tourStep ?: 0

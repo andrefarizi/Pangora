@@ -1,5 +1,6 @@
 package com.pangora.app.data.remote.dto
 
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -223,7 +224,18 @@ data class HomeResponseDto(
     val budget: HomeBudgetDto = HomeBudgetDto(),
     val unreadNotificationCount: Int = 0,
     val recommendedMenus: List<MenuDto> = emptyList(),
-    val nearbyWarungs: List<WarungDto> = emptyList()
+    val nearbyWarungs: List<WarungDto> = emptyList(),
+    val banners: List<HomeBannerDto> = emptyList()
+)
+
+@Serializable
+data class HomeBannerDto(
+    val id: String = "",
+    val title: String = "",
+    val subtitle: String = "",
+    @SerialName("cta_label") val ctaLabel: String = "Lihat",
+    @SerialName("target_route") val targetRoute: String = "",
+    @SerialName("bg_color_hex") val bgColorHex: String = ""
 )
 
 @Serializable

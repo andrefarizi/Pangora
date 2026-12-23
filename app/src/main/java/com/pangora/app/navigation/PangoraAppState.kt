@@ -1,5 +1,6 @@
 package com.pangora.app.navigation
 
+import com.pangora.app.core.model.HomeBanner
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -137,6 +138,7 @@ class PangoraAppState(
     val notifications = mutableStateListOf<NotificationEntry>()
     val unreadNotificationCount: Int get() = notifications.count { it.isUnread }
     var achievements by mutableStateOf(AchievementSummary())
+    var homeBanners by mutableStateOf<List<HomeBanner>>(emptyList())
     var favoriteMenuIds by mutableStateOf(setOf<String>())
     var bookmarkedRecipeIds by mutableStateOf(setOf<String>())
     var followedCreatorIds by mutableStateOf(setOf<String>())
@@ -239,9 +241,9 @@ class PangoraAppState(
             recentSearches = container.sessionPrefs.snapshotFlow.first().recentSearches
             if (hasValidSession()) restoreCache()
             refreshCatalog()
+            if (hasValidSession() && isSetupPending) restoreSetupIdentity()
             if (hasValidSession() && !isSetupPending) {
                 launch { refreshProfile() }
-            if (hasValidSession() && isSetupPending) restoreSetupIdentity()
                 launch {
                     syncPendingExpenses()
                     refreshExpenses()
@@ -256,8 +258,6 @@ class PangoraAppState(
 
     private inline fun <reified T> decode(raw: String?): T? = raw?.let { runCatching { json.decodeFromString<T>(it) }.getOrNull() }
 
-    private suspend fun restoreCache() {
-        decode<HomeResponseDto>(db.getCache(CACHE_HOME))?.let { applyHome(it) }
     /** Pengaturan awal yang dilanjutkan hanya memuat nama, supaya pilihan yang sedang diisi tidak tertimpa. */
     private suspend fun restoreSetupIdentity() {
         if (profile.name.isNotBlank()) return
@@ -266,6 +266,8 @@ class PangoraAppState(
         }
     }
 
+    private suspend fun restoreCache() {
+        decode<HomeResponseDto>(db.getCache(CACHE_HOME))?.let { applyHome(it) }
         decode<RecipeFeedResponseDto>(db.getCache(CACHE_FEED))?.let { applyFeed(it) }
         decode<FullProfileDto>(db.getCache(CACHE_PROFILE))?.let {
             applyProfile(it)
@@ -294,6 +296,9 @@ class PangoraAppState(
     }
 
     private fun applyHome(home: HomeResponseDto) {
+        homeBanners = home.banners
+            .filter { it.targetRoute in PangoraRoutes.BANNER_TARGETS }
+            .map { HomeBanner(it.id, it.title, it.subtitle, it.ctaLabel, it.targetRoute, it.bgColorHex) }
         if (home.recommendedMenus.isNotEmpty()) menus.replaceWith(home.recommendedMenus.map { it.toDomain() })
         if (home.nearbyWarungs.isNotEmpty()) warungs.replaceWith(home.nearbyWarungs.map { it.toDomain() })
     }
@@ -522,6 +527,7 @@ class PangoraAppState(
     private fun startSession(user: UserDto, accessToken: String, refreshToken: String) {
         // Token disimpan lebih dulu karena layar berikutnya langsung memuat data akun ini.
         container.tokenVault.saveTokens(accessToken, refreshToken)
+        isSetupPending = !user.onboardingCompleted
         scope.launch {
             resetUserState()
             sessionExpired = false
@@ -535,7 +541,6 @@ class PangoraAppState(
 
     fun performRegister(name: String, email: String, password: String, onSuccess: () -> Unit) {
         submit({ api.register(RegisterRequestDto(name, email, password)) }) { res ->
-        isSetupPending = !user.onboardingCompleted
             profile = UserProfile(name = name, email = email)
             showToast(res.devOtp?.let { "Kode OTP (dev): $it" } ?: res.message)
             onSuccess()
@@ -553,7 +558,7 @@ class PangoraAppState(
             val user = res.user ?: UserDto(fullName = profile.name, email = profile.email)
             startSession(user, access, refresh)
             showToast("Email berhasil diverifikasi!")
-            onSuccess()
+            onSuccess(if (user.onboardingCompleted) LoginDestination.HOME else LoginDestination.SETUP)
         }
     }
 
@@ -579,7 +584,7 @@ class PangoraAppState(
     fun resetPassword(email: String, code: String, newPassword: String, onSuccess: () -> Unit) {
         submit({ api.resetPassword(ResetPasswordRequestDto(email, code, newPassword)) }) {
             showToast("Kata sandi baru tersimpan. Silakan masuk.")
-            onSuccess(if (user.onboardingCompleted) LoginDestination.HOME else LoginDestination.SETUP)
+            onSuccess()
         }
     }
 

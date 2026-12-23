@@ -80,6 +80,16 @@ data class CreatorActivityEntry(
 )
 
 /** Tantangan mingguan yang sedang aktif beserta progres pengguna. */
+/** Banner promosi di Beranda yang diatur dari panel admin. */
+data class HomeBanner(
+    val id: String,
+    val title: String,
+    val subtitle: String,
+    val ctaLabel: String,
+    val targetRoute: String,
+    val bgColorHex: String
+)
+
 data class ChallengeProgress(
     val title: String,
     val description: String,

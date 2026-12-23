@@ -1,5 +1,8 @@
 package com.pangora.app.roles.user.home
 
+import androidx.compose.ui.text.style.TextOverflow
+import com.pangora.app.navigation.PangoraRoutes
+import com.pangora.app.core.model.HomeBanner
 import com.pangora.app.core.util.formatDistance
 import com.pangora.app.roles.user.search.applyFilter
 import com.pangora.app.navigation.SearchFilter
@@ -104,6 +107,8 @@ fun HomeScreen(
     bookmarkedRecipeIds: Set<String>,
     followedCreatorIds: Set<String>,
     challenge: ChallengeProgress?,
+    banners: List<HomeBanner>,
+    onBannerClick: (String) -> Unit,
     showTourStep: Int?,
     onTourNext: () -> Unit,
     onTourSkip: () -> Unit,
@@ -278,6 +283,18 @@ fun HomeScreen(
                             ctaTextColor = Secondary700,
                             imageRes = R.drawable.img_onboarding_kangkung,
                             onClick = onScanClick
+                        )
+                    }
+                    items(banners, key = { it.id }) { banner ->
+                        HomePromoCard(
+                            title = banner.title,
+                            subtitle = banner.subtitle,
+                            ctaText = banner.ctaLabel,
+                            bgColor = bannerColor(banner.bgColorHex),
+                            ctaBgColor = Neutral0,
+                            ctaTextColor = Primary700,
+                            imageRes = if (banner.targetRoute == PangoraRoutes.SCAN_GUIDE) R.drawable.img_onboarding_kangkung else R.drawable.img_onboarding_bowl,
+                            onClick = { onBannerClick(banner.targetRoute) }
                         )
                     }
                 }
@@ -546,6 +563,9 @@ private fun QuickActionCard(
     }
 }
 
+private fun bannerColor(hex: String): Color =
+    runCatching { Color(android.graphics.Color.parseColor(hex)) }.getOrDefault(Primary600)
+
 @Composable
 private fun HomePromoCard(
     title: String,
@@ -575,12 +595,18 @@ private fun HomePromoCard(
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
-                color = Neutral0
+                color = Neutral0,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
             )
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.labelSmall,
-                color = Neutral0.copy(alpha = 0.88f)
+                color = Neutral0.copy(alpha = 0.88f),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                // Teks dari panel admin bisa panjang; tombol di bawahnya tidak boleh ikut terjepit.
+                modifier = Modifier.weight(1f, fill = false)
             )
             Spacer(Modifier.height(2.dp))
             Box(
