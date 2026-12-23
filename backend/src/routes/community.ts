@@ -143,7 +143,7 @@ router.get(
       `SELECT id, full_name, handle, bio, created_at,
               (SELECT COUNT(*)::int FROM recipes r WHERE r.author_id = users.id AND r.status='PUBLISHED') AS recipe_count,
               (SELECT COUNT(*)::int FROM user_follows f WHERE f.creator_id = users.id) AS follower_count,
-              (SELECT COUNT(*)::int FROM recooks rc JOIN recipes r ON r.id = rc.recipe_id WHERE r.author_id = users.id) AS recook_count
+              (SELECT COUNT(*)::int FROM recooks rc JOIN recipes r ON r.id = rc.recipe_id WHERE r.author_id = users.id AND rc.is_hidden = FALSE) AS recook_count
        FROM users WHERE id::text = $1 OR handle = $1 LIMIT 1`,
       [req.params.id]
     );

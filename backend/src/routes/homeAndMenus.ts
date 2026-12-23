@@ -232,7 +232,7 @@ router.get(
       `SELECT r.id, r.rating, r.comment, r.tags, r.photo_url, r.created_at, u.full_name AS user_name
        FROM reviews r
        JOIN users u ON u.id = r.user_id
-       WHERE r.menu_id::text = $1
+       WHERE r.menu_id::text = $1 AND r.is_hidden = FALSE
        ORDER BY r.created_at DESC`,
       [req.params.id]
     );

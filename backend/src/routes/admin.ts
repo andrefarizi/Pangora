@@ -182,6 +182,33 @@ router.patch(
 );
 
 // A4 — Moderation Reports
+async function hideReportedContent(targetType: string, targetId: string): Promise<number> {
+  if (targetType === 'COMMENT') {
+    const res = await query('UPDATE comments SET is_hidden = TRUE WHERE id::text = $1 AND NOT is_hidden', [targetId]);
+    return res.rowCount || 0;
+  }
+  if (targetType === 'RECOOK') {
+    const res = await query('UPDATE recooks SET is_hidden = TRUE WHERE id::text = $1 AND NOT is_hidden', [targetId]);
+    return res.rowCount || 0;
+  }
+  const res = await query(
+    'UPDATE reviews SET is_hidden = TRUE WHERE id::text = $1 AND NOT is_hidden RETURNING menu_id, rating',
+    [targetId]
+  );
+  const review = res.rows[0];
+  if (review?.menu_id) {
+    // Nilai ulasan yang disembunyikan ikut dikeluarkan dari rata-rata menu.
+    await query(
+      `UPDATE warung_menus SET
+         rating_avg = CASE WHEN review_count > 1 THEN GREATEST(0, LEAST(5, ROUND(((rating_avg * review_count - $1) / (review_count - 1))::numeric, 2))) ELSE 0 END,
+         review_count = GREATEST(0, review_count - 1)
+       WHERE id = $2`,
+      [review.rating, review.menu_id]
+    );
+  }
+  return res.rowCount || 0;
+}
+
 router.get(
   '/reports',
   asyncHandler(async (_req, res) => {
@@ -201,7 +228,7 @@ router.patch(
     const body = z
       .object({
         status: z.enum(['RESOLVED', 'DISMISSED']),
-        hideComment: z.boolean().default(false),
+        hideContent: z.boolean().default(false),
         resolutionNote: z.string().max(400).default(''),
       })
       .parse(req.body);
@@ -209,15 +236,13 @@ router.patch(
     const updated = await query(
       `UPDATE moderation_reports SET
          status = $1, resolution_note = $2, resolved_by = $3, resolved_at = NOW()
-       WHERE id = $4 RETURNING *`,
+       WHERE id = $4 AND status = 'PENDING' RETURNING *`,
       [body.status, body.resolutionNote, req.user!.sub, req.params.id]
     );
-    if (updated.rowCount === 0) throw new HttpError(404, 'Laporan tidak ditemukan.');
+    if (updated.rowCount === 0) throw new HttpError(409, 'Laporan ini tidak ditemukan atau sudah ditangani.');
     const rep = updated.rows[0];
 
-    if (body.hideComment && rep.target_type === 'COMMENT') {
-      await query('UPDATE comments SET is_hidden = TRUE WHERE id::text = $1', [rep.target_id]);
-    }
+    const hiddenCount = body.hideContent ? await hideReportedContent(rep.target_type, rep.target_id) : 0;
 
     await logAdminAudit({
       adminId: req.user!.sub,
@@ -225,9 +250,9 @@ router.patch(
       action: `REPORT_${body.status}`,
       entityType: 'REPORT',
       entityId: rep.id,
-      details: { hideComment: body.hideComment, note: body.resolutionNote },
+      details: { targetType: rep.target_type, hidden: hiddenCount > 0, note: body.resolutionNote },
     });
-    res.json({ report: rep });
+    res.json({ report: rep, contentHidden: hiddenCount > 0 });
   })
 );
 

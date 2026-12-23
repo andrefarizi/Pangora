@@ -24,7 +24,7 @@ async function hydrateRecipe(r: any, includeDetails: boolean = true) {
         [r.id]
       ),
       query('SELECT * FROM recipe_steps WHERE recipe_id = $1 ORDER BY step_number ASC', [r.id]),
-      query('SELECT COUNT(*)::int AS cnt FROM recooks WHERE recipe_id = $1', [r.id]),
+      query('SELECT COUNT(*)::int AS cnt FROM recooks WHERE recipe_id = $1 AND is_hidden = FALSE', [r.id]),
       query('SELECT COUNT(*)::int AS cnt FROM comments WHERE recipe_id = $1 AND is_hidden = FALSE', [r.id]),
     ]);
     ingredients = ingRes.rows.map((i: any) => ({
