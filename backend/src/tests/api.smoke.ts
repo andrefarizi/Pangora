@@ -1,7 +1,10 @@
 import assert from 'assert';
+import { randomUUID } from 'crypto';
 import http from 'http';
 import { app } from '../app';
 import { closePool, query } from '../db/pool';
+import { dateFromPlanLabel, toIsoDate } from '../utils/dates';
+import { openInfo } from '../utils/openHours';
 
 async function request(baseUrl: string, path: string, options: RequestInit = {}) {
   const res = await fetch(`${baseUrl}${path}`, {
@@ -35,6 +38,18 @@ async function run() {
   };
 
   try {
+    // 0. Aturan jam buka dan tanggal (tanpa jaringan). 23 Des 2026 = Rabu.
+    const at = (d: number, h: number, m = 0) => new Date(2026, 11, d, h, m);
+    const daily = { is_open: true, open_time: '07.00', close_time: '21.00', hours_json: [['Setiap hari', '07.00 – 21.00']] };
+    check('buka di jam operasional', openInfo(daily, at(23, 12)).isOpen);
+    check('tutup di luar jam operasional', openInfo(daily, at(23, 22)).openStatus === 'Buka besok 07.00');
+    const weekdays = { ...daily, hours_json: [['Senin – Jumat', '07.00 – 16.00'], ['Sabtu – Minggu', 'Tutup']] };
+    check('hari libur warung dihormati', openInfo(weekdays, at(26, 12)).openStatus === 'Buka Senin 07.00');
+    const night = { ...daily, hours_json: [['Setiap hari', '17.00 – 01.00']] };
+    check('jam lewat tengah malam', openInfo(night, at(23, 0, 30)).isOpen && !openInfo(night, at(23, 2)).isOpen);
+    check('ditutup admin', openInfo({ ...daily, is_open: false }, at(23, 12)).openStatus === 'Tutup sementara');
+    check('tahun label rencana', toIsoDate(dateFromPlanLabel('Sabtu, 2 Januari', at(30, 9))!) === '2027-01-02');
+
     // 1. Health
     const health = await request(baseUrl, '/health');
     check('health ok', health.status === 200 && health.json.db === 'connected');
@@ -73,6 +88,19 @@ async function run() {
     check('expense create', expCreate.status === 201 && Boolean(expCreate.json.expense.id));
     const expId = expCreate.json.expense.id;
 
+    check('expense tanpa menu tidak mengarang gizi', expCreate.json.expense.calories === 0 && expCreate.json.expense.dateLabel === 'Hari ini');
+
+    const clientId = randomUUID();
+    const offline = { id: clientId, title: 'Ayam Geprek', amount: 13000, mealSlot: 'SIANG', mode: 'BELI_JADI' };
+    const sync1 = await request(baseUrl, '/expenses', { method: 'POST', headers: userAuth, body: JSON.stringify(offline) });
+    const sync2 = await request(baseUrl, '/expenses', { method: 'POST', headers: userAuth, body: JSON.stringify(offline) });
+    const dup = await query('SELECT COUNT(*)::int AS n FROM expense_logs WHERE id = $1', [clientId]);
+    check('kirim ulang catatan offline tidak menggandakan', sync1.status === 201 && sync2.status === 200 && (dup.rows[0] as any).n === 1);
+    check('gizi mengikuti menu', sync1.json.expense.calories > 0);
+    await request(baseUrl, `/expenses/${clientId}`, { method: 'DELETE', headers: userAuth });
+    const zero = await request(baseUrl, '/expenses', { method: 'POST', headers: userAuth, body: JSON.stringify({ title: 'Nol', amount: 0 }) });
+    check('expense Rp0 ditolak', zero.status === 400);
+
     const expDel = await request(baseUrl, `/expenses/${expId}`, { method: 'DELETE', headers: userAuth });
     check('expense delete cleanup', expDel.status === 200);
 
@@ -83,6 +111,9 @@ async function run() {
     });
     check('scan detect fallback', scan.status === 200 && scan.json.ingredients.length >= 3);
 
+    const noPhoto = await request(baseUrl, '/scan/detect', { method: 'POST', body: JSON.stringify({}) });
+    check('scan gagal tidak mengarang bahan', noPhoto.json.source === 'unavailable' && noPhoto.json.ingredients.length === 0);
+
     const match = await request(baseUrl, '/scan/match-recipes', {
       method: 'POST',
       headers: userAuth,
@@ -92,7 +123,18 @@ async function run() {
 
     // 7. Meal Plan active + Shopping toggle
     const plan = await request(baseUrl, '/meal-plans/active', { headers: userAuth });
-    check('meal plan active', plan.status === 200 && plan.json.mealPlan.days.length === 7);
+    check('meal plan active', plan.status === 200 && plan.json.mealPlan.days.length >= 1);
+
+    const preview = await request(baseUrl, '/meal-plans/generate', {
+      method: 'POST',
+      headers: userAuth,
+      body: JSON.stringify({ daysCount: 3, dailyBudgetIdr: 30000, preview: true }),
+    });
+    const previewDays = preview.json.mealPlan.days;
+    const cost = (d: any) => d.breakfast.price + d.lunch.price + d.dinner.price;
+    check('pratinjau rencana 3 hari dalam budget', previewDays.length === 3 && previewDays.every((d: any) => cost(d) <= 30000));
+    const planAfter = await request(baseUrl, '/meal-plans/active', { headers: userAuth });
+    check('pratinjau tidak mengubah rencana aktif', planAfter.json.mealPlan.id === plan.json.mealPlan.id);
 
     // 8. Creator Draft -> Submit -> Admin Approve -> Notification -> Cleanup
     const draft = await request(baseUrl, '/recipes', {
@@ -137,6 +179,44 @@ async function run() {
     // Verify notification arrived for Raka
     const notifs = await request(baseUrl, '/notifications', { headers: userAuth });
     check('creator received approval notification', notifs.status === 200 && notifs.json.notifications.some((n: any) => n.refId === draftId));
+
+    // 9. Akun baru: verifikasi, data kosong, rencana sendiri, reset kata sandi
+    const email = `smoke.${Date.now()}@pangora.test`;
+    const json = (body: unknown) => ({ method: 'POST', body: JSON.stringify(body) });
+    try {
+      const reg = await request(baseUrl, '/auth/register', json({ fullName: 'Smoke Baru', email, password: 'awal12345' }));
+      const forgotFirst = await request(baseUrl, '/auth/forgot-password', json({ email }));
+      const cross = await request(baseUrl, '/auth/verify-otp', json({ email, code: forgotFirst.json.devOtp }));
+      check('kode reset tidak bisa untuk verifikasi', cross.status === 400 || forgotFirst.json.devOtp === reg.json.devOtp);
+      const verify = await request(baseUrl, '/auth/verify-otp', json({ email, code: reg.json.devOtp }));
+      const newAuth = { Authorization: `Bearer ${verify.json.accessToken}` };
+      const me = await request(baseUrl, '/me', { headers: newAuth });
+      check('akun baru mulai dari nol', me.json.streakDays === 0 && me.json.monthlySaved === 0 && me.json.badgeCount === 0);
+
+      const menuId = home.json.recommendedMenus[0].id;
+      const assigned = await request(baseUrl, '/meal-plans/slots', {
+        ...json({ date: toIsoDate(new Date()), mealSlot: 'SIANG', menuId }),
+        headers: newAuth,
+      });
+      check('susun rencana sendiri', assigned.json.mealPlan.days[0].date === toIsoDate(new Date()) && assigned.json.mealPlan.days[0].lunch.menuId === menuId);
+
+      const taken = await request(baseUrl, '/me/profile', { method: 'PATCH', headers: newAuth, body: JSON.stringify({ email: 'raka@email.com' }) });
+      check('email milik akun lain ditolak', taken.status === 409);
+      const privateDraft = await request(baseUrl, `/recipes/${draftId}/recooks`, { ...json({ caption: 'tanpa foto' }), headers: newAuth });
+      check('recook tanpa foto ditolak', privateDraft.status === 400);
+
+      const reset = await request(baseUrl, '/auth/reset-password', json({ email, code: forgotFirst.json.devOtp, newPassword: 'baru12345' }));
+      const oldLogin = await request(baseUrl, '/auth/login', json({ email, password: 'awal12345' }));
+      const newLogin = await request(baseUrl, '/auth/login', json({ email, password: 'baru12345' }));
+      check('reset kata sandi', reset.status === 200 && oldLogin.status === 401 && newLogin.status === 200);
+
+      for (let i = 0; i < 5; i++) await request(baseUrl, '/auth/reset-password', json({ email, code: 'xxxx', newPassword: 'tebak12345' }));
+      const locked = await request(baseUrl, '/auth/reset-password', json({ email, code: 'xxxx', newPassword: 'tebak12345' }));
+      check('tebakan kode dibatasi', locked.status === 429);
+    } finally {
+      await query('DELETE FROM users WHERE email = $1', [email]);
+      await query('DELETE FROM otp_codes WHERE email = $1', [email]);
+    }
 
     // Cleanup synthetic recipe & audit/notification rows
     await query('DELETE FROM notifications WHERE ref_id = $1', [draftId]);
