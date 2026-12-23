@@ -52,12 +52,6 @@ const loginSchema = z.object({
   password: z.string().min(1),
 });
 
-const googleSchema = z.object({
-  email: z.string().email(),
-  fullName: z.string().min(1).default('Pengguna Google'),
-  idToken: z.string().optional(),
-});
-
 async function issueTokens(user: { id: string; email: string; role: UserRole; full_name: string }) {
   const payload = { sub: user.id, email: user.email, role: user.role, name: user.full_name };
   const accessToken = signAccessToken(payload);
@@ -223,24 +217,9 @@ router.post(
 
 router.post(
   '/google',
-  asyncHandler(async (req, res) => {
-    const body = googleSchema.parse(req.body);
-    const email = body.email.toLowerCase().trim();
-    let userRes = await query('SELECT * FROM users WHERE email = $1', [email]);
-    if (userRes.rowCount === 0) {
-      const dummyHash = await bcrypt.hash(`google_${Date.now()}_${Math.random()}`, 10);
-      const handle = '@' + email.split('@')[0].slice(0, 18);
-      userRes = await query(
-        `INSERT INTO users (full_name, email, password_hash, handle, role, email_verified)
-         VALUES ($1,$2,$3,$4,'USER',true) RETURNING *`,
-        [body.fullName, email, dummyHash, handle]
-      );
-      await query('INSERT INTO user_preferences (user_id) VALUES ($1) ON CONFLICT DO NOTHING', [userRes.rows[0].id]);
-      await query('INSERT INTO budget_configs (user_id) VALUES ($1) ON CONFLICT DO NOTHING', [userRes.rows[0].id]);
-    }
-    const user = userRes.rows[0];
-    const tokens = await issueTokens(user);
-    res.json({ user: serializeUser(user), ...tokens });
+  asyncHandler(async () => {
+    // Token Google belum diverifikasi di server. Tanpa itu, siapa pun bisa masuk hanya dengan tahu email orang lain.
+    throw new HttpError(501, 'Masuk dengan Google belum tersedia. Gunakan email dan kata sandi.');
   })
 );
 
